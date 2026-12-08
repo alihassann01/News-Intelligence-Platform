@@ -1,0 +1,43 @@
+﻿const mongoose = require('mongoose');
+
+const claimSchema = new mongoose.Schema({
+  text: {
+    type: String,
+    required: true
+  },
+  story: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Story',
+    required: true
+  },
+  articles: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Article'
+  }],
+  credibilityScore: {
+    type: Number,
+    min: 0,
+    max: 1
+  },
+  conflicts: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Claim'
+  }],
+  flagCount: {
+    type: Number,
+    min: 0,
+    default: 0
+  },
+  verdict: {
+    type: String,
+    enum: ['True', 'False', 'Misleading', 'Unverified']
+  },
+  verdictBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }
+}, {
+  timestamps: true
+});
+
+module.exports = mongoose.model('Claim', claimSchema);
