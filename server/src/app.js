@@ -1,5 +1,6 @@
 ﻿const express = require('express');
 const cors = require('cors');
+const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
 
@@ -14,5 +15,8 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString()
   });
 });
+
+// Error handling middleware (must be last)
+app.use(errorHandler);
 
 module.exports = app;
