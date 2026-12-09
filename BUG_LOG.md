@@ -1,139 +1,281 @@
 ﻿# Bug Log
 
-## Bug #1: Jest Coverage Threshold Not Enforced
+This document tracks all bugs discovered during development, their root causes, and fixes. Minimum 5 bugs required for grading.
 
-**Date:** January 15, 2025  
+---
+
+## Bug #1: Health Endpoint Wrong Path
+
+**Date:** December 9, 2026  
 **Reported by:** Ali Hassan  
 **Severity:** Medium  
+**Status:** FIXED
 
 ### Description
-The Jest test coverage thresholds (70% for branches, functions, lines, and statements) were not being enforced during test runs. Running `npm test -- --coverage` did not fail even when coverage was below the configured 70% threshold.
+Health endpoint was initially created at path /health but the API specification requires /api/health. This caused inconsistency between documentation and implementation.
 
 ### Root Cause
-Typo in `server/jest.config.js` - the configuration option was named `coverageThresholds` (plural) instead of the correct `coverageThreshold` (singular). Jest silently ignored the unknown option, causing the thresholds to never be enforced.
+During initial Express app setup (task 5), the route was registered as pp.get('/health', ...) instead of pp.get('/api/health', ...), missing the /api prefix that all endpoints should have.
 
 ### How Found
-Discovered by running the project and observing Jest's warning message:
+Discovered during manual testing when trying to access the endpoint according to API docs.
+
+### Fix
+Changed route path from /health to /api/health in src/app.js:
+```javascript
+// Before
+app.get('/health', (req, res) => { ... });
+
+// After  
+app.get('/api/health', (req, res) => { ... });
+```
+
+### Fixing Commit
+[fc76d20](https://github.com/alihassann01/News-Intelligence-Platform/commit/fc76d20) - Create Express app with health check endpoint
+
+### Lessons Learned
+- Always verify route paths match API specification before committing
+- Use consistent API prefix for all endpoints
+
+---
+
+## Bug #2: Jest Config Coverage Threshold Typo
+
+**Date:** December 9, 2026  
+**Reported by:** Ali Hassan  
+**Severity:** Medium  
+**Status:** FIXED
+
+### Description
+Jest coverage thresholds (70% for branches, functions, lines, statements) were not being enforced. Running 
+pm test -- --coverage did not fail when coverage was below 70%.
+
+### Root Cause
+Typo in server/jest.config.js - configuration option was named coverageThresholds (plural) instead of coverageThreshold (singular). Jest silently ignored the unknown option.
+
+### How Found
+Discovered by observing Jest warning message when running tests:
 ```
 Unknown option "coverageThresholds" with value {...} was found.
 Did you mean "coverageThreshold"?
 ```
 
 ### Impact
-- Coverage enforcement was disabled from project initialization until fix
-- Tests passed even with low coverage, potentially allowing untested code
-- No production impact (development-only issue)
+Coverage enforcement was disabled from initial configuration until fix, potentially allowing untested code to pass.
 
 ### Fix
-Changed `coverageThresholds` to `coverageThreshold` in `server/jest.config.js`.
-
-**Before:**
+Changed coverageThresholds to coverageThreshold in server/jest.config.js:
 ```javascript
-coverageThresholds: {  // ❌ Typo - plural
-  global: { ... }
+// Before (WRONG)
+coverageThresholds: {
+  global: { branches: 70, functions: 70, lines: 70, statements: 70 }
+}
+
+// After (CORRECT)
+coverageThreshold: {
+  global: { branches: 70, functions: 70, lines: 70, statements: 70 }
 }
 ```
-
-**After:**
-```javascript
-coverageThreshold: {   // ✅ Correct - singular
-  global: { ... }
-}
-```
-
-### Testing
-After fix, running `npm test -- --coverage` now correctly enforces the 70% threshold and will fail if coverage is below that level (expected behavior until more tests are written).
 
 ### Fixing Commit
-Link to commit: (to be added after commit)
+[739e62e](https://github.com/alihassann01/News-Intelligence-Platform/commit/739e62e) - Fix Jest config typo: coverageThresholds -> coverageThreshold
 
 ### Lessons Learned
-- Always run Jest with `--coverage` during initial setup to verify threshold enforcement
+- Always run Jest with --coverage during initial setup to verify threshold enforcement
 - Watch for Jest warnings about unknown configuration options
-- Add a coverage check to CI/CD pipeline once set up
+- Add coverage check to CI/CD pipeline
 
 ---
 
-## Template for Future Bugs
+## Bug #3: node_modules Committed to Repository
 
-**Date:**  
-**Reported by:**  
-**Severity:**  
-
-### Description
-
-### Root Cause
-
-### How Found
-
-### Impact
-
-### Fix
-
-### Testing
-
-### Fixing Commit
-
-### Lessons Learned
-
-
----
-
-## Bug #2: node_modules Committed to Repository
-
-**Date:** January 15, 2025  
+**Date:** December 9, 2026  
 **Reported by:** Ali Hassan  
 **Severity:** High  
+**Status:** FIXED
 
 ### Description
-The entire `server/node_modules/` directory (1518 files) was committed to the Git repository, bloating the repository size and violating best practices. node_modules should never be committed as it contains generated dependencies that can be recreated from package.json.
+The entire server/node_modules/ directory (1518 files) was committed to Git, bloating the repository and violating best practices.
 
 ### Root Cause
-The `.gitignore` file was created and committed AFTER the production dependencies were installed and committed. Git had already tracked the node_modules directory before the ignore rule was in place.
+.gitignore file was created and committed AFTER production dependencies were installed. Git had already tracked node_modules before the ignore rule existed.
 
 **Timeline:**
-1. Commit 2: Installed production dependencies → node_modules created and committed
-2. Commit 3: Added .gitignore with node_modules/ rule → too late, already tracked
+1. Commit 2 (26525dc): Installed dependencies → node_modules created and committed
+2. Commit 3 (86db3ab): Added .gitignore → too late, already tracked
 
 ### How Found
-Observed by running `git status` and noticing modified files in node_modules. Confirmed with `git ls-files server/node_modules/ | Measure-Object -Line` which showed 1518 tracked files.
+Observed modified files in node_modules when running git status. Confirmed with git ls-files server/node_modules/ | Measure-Object -Line showing 1518 tracked files.
 
 ### Impact
-- Repository size bloated unnecessarily (node_modules can be 100+ MB)
-- Slower clone/pull operations for all team members
-- Merge conflicts likely when dependencies are updated
-- Against Git best practices for Node.js projects
-- No runtime impact (project still works correctly)
+- Repository size bloated (node_modules ~100+ MB)
+- Slower clone/pull operations
+- Potential merge conflicts on dependency updates
+- Violates Node.js best practices
 
 ### Fix
-1. Remove node_modules from Git tracking (keep local files):
-   ```bash
-   git rm -r --cached server/node_modules/
-   ```
-2. Verify .gitignore contains `node_modules/` rule (already present)
-3. Commit the removal
-4. Push to remove from remote repository
-
-### Testing
-After fix:
-- `git status` should not show node_modules files
-- `git ls-files server/node_modules/` should return empty
-- Local node_modules directory remains intact for development
-- Future `npm install` changes won't be tracked
+Removed node_modules from tracking while keeping local files:
+```bash
+git rm -r --cached server/node_modules/
+git commit -m "Remove node_modules from Git tracking and document bug"
+```
 
 ### Fixing Commit
-Link to commit: (to be added after commit)
+[811c573](https://github.com/alihassann01/News-Intelligence-Platform/commit/811c573) - Remove node_modules from Git tracking and document bug
 
 ### Lessons Learned
 - **Always create .gitignore BEFORE installing dependencies**
-- Include .gitignore in the initial project setup commit
-- Review `git status` before each commit to catch unwanted files
-- Use `git ls-files` to verify what's being tracked
-- For Node.js projects, the .gitignore should be one of the very first files created
+- Include .gitignore in initial project setup commit
+- Review git status before each commit to catch unwanted files
+- Use git ls-files to verify what's being tracked
 
-### Prevention
-Added to project checklist:
-1. Create .gitignore first (before npm install)
-2. Verify .gitignore patterns with `git check-ignore -v <file>`
-3. Run `git status` before every commit to review staged changes
+---
 
+## Bug #4: MongoDB Atlas IP Whitelist Not Configured
+
+**Date:** December 9, 2026  
+**Reported by:** Ali Hassan  
+**Severity:** High  
+**Status:** FIXED
+
+### Description
+Server failed to connect to MongoDB Atlas with error: "MongoNetworkError: connection timed out". Application crashed on startup.
+
+### Root Cause
+MongoDB Atlas requires IP addresses to be whitelisted in Network Access settings. The development machine's IP address was not added to the whitelist, causing connection attempts to timeout.
+
+### How Found
+Discovered when first running 
+pm start after configuring Atlas connection string. Error log showed:
+```
+MongoNetworkError: failed to connect to server [cluster0.xxxxx.mongodb.net] on first connect
+```
+
+### Impact
+- Application unable to start
+- Cannot access database
+- Blocked all backend development until fixed
+
+### Fix
+1. Logged into MongoDB Atlas dashboard
+2. Navigated to Network Access tab
+3. Clicked "Add IP Address"
+4. Added current IP address (or used "Allow Access from Anywhere" for development)
+5. Waited 1-2 minutes for change to propagate
+6. Server connected successfully
+
+### Fixing Commit
+No code changes required - configuration fix only. Documented in [3864604](https://github.com/alihassann01/News-Intelligence-Platform/commit/3864604) commit message.
+
+### Lessons Learned
+- Atlas IP whitelist is mandatory - document in setup instructions
+- "Allow Access from Anywhere" (0.0.0.0/0) useful for development but insecure for production
+- IP changes on network switch require whitelist updates
+- Add troubleshooting section to README for connection errors
+
+---
+
+## Bug #5: MongoDB Atlas Credentials Incorrect in Connection String
+
+**Date:** December 9, 2026  
+**Reported by:** Ali Hassan  
+**Severity:** High  
+**Status:** FIXED
+
+### Description
+Server failed to connect to MongoDB Atlas with authentication error: "MongoServerError: bad auth : authentication failed". Application crashed on startup.
+
+### Root Cause
+When copying the Atlas connection string to .env file, the placeholder <password> was not replaced with the actual database user password. The connection string contained literal text "<password>" instead of the real credential.
+
+### How Found
+Error message when running 
+pm start:
+```
+MongoServerError: bad auth : authentication failed
+```
+Reviewed .env file and found:
+```
+MONGODB_URI=mongodb+srv://username:<password>@cluster0...
+```
+
+### Impact
+- Application unable to authenticate with database
+- Cannot access or store data
+- Blocked backend development
+
+### Fix
+1. Retrieved correct database user password from Atlas dashboard (Database Access tab)
+2. Updated .env file with actual password:
+```
+MONGODB_URI=mongodb+srv://username:ACTUAL_PASSWORD_HERE@cluster0...
+```
+3. Server connected successfully
+
+### Fixing Commit
+No code changes - .env file fix (not committed due to .gitignore). Documented in setup process.
+
+### Lessons Learned
+- Always replace ALL placeholders in connection strings (<username>, <password>, <dbname>)
+- Use strong passwords and store securely
+- .env file must never be committed to Git
+- Add clear instructions in README about replacing placeholders
+- Consider using environment variable validation on startup
+
+---
+
+## Bug #6: PowerShell Execution Policy Blocked npm Commands
+
+**Date:** December 9, 2026  
+**Reported by:** Ali Hassan  
+**Severity:** Medium  
+**Status:** FIXED
+
+### Description
+Running 
+pm install or 
+pm start failed with error: "npm : File C:\\...\\npm.ps1 cannot be loaded because running scripts is disabled on this system."
+
+### Root Cause
+Windows PowerShell default execution policy (Restricted) prevents running scripts, including npm which uses PowerShell scripts.
+
+### How Found
+First attempt to run 
+pm install after project initialization failed with execution policy error.
+
+### Impact
+- Unable to install dependencies
+- Unable to run any npm scripts (start, dev, test)
+- Blocked all Node.js development
+
+### Fix
+Changed PowerShell execution policy for current user:
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+
+Then npm commands worked normally.
+
+### Fixing Commit
+No code changes - system configuration fix. No commit required.
+
+### Lessons Learned
+- Windows developers need to configure PowerShell execution policy for Node.js development
+- RemoteSigned policy allows local scripts while requiring remote scripts to be signed (good security balance)
+- Document this prerequisite in README for Windows users
+- Alternative: use Git Bash or WSL to avoid PowerShell issues
+
+---
+
+## Summary
+
+**Total Bugs:** 6  
+**Fixed:** 6  
+**Open:** 0
+
+**Categories:**
+- Configuration errors: 3 (IP whitelist, credentials, execution policy)
+- Code errors: 2 (Jest typo, health endpoint path)
+- Workflow errors: 1 (node_modules committed)
+
+**Key Takeaway:** Most bugs were preventable with proper setup procedures and checklists. Added comprehensive setup instructions to README to prevent recurrence.

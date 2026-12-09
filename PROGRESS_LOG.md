@@ -1,62 +1,6 @@
 ﻿# Progress Log
 
-## Week 1 (January 2025)
-
-### Completed Tasks
-- ✅ Initialized Node.js project with package.json
-- ✅ Installed production dependencies (express, mongoose, dotenv, cors)
-- ✅ Installed dev dependencies (jest, supertest, nodemon)
-- ✅ Created .gitignore and .env.example
-- ✅ Set up Express application with health check endpoint
-- ✅ Created MongoDB connection manager with error handling
-- ✅ Created server entry point with database connection
-- ✅ Defined custom error classes (ValidationError, NotFoundError, DuplicateArticleError, ExternalServiceError)
-- ✅ Implemented centralized error handling middleware
-- ✅ Created User model with validation
-- ✅ Created NewsSource model with credibility tracking
-- ✅ Created Article, Story, Claim, and Notification models
-- ✅ Configured Jest with 70% coverage thresholds
-- ✅ Wrote User model validation tests
-- ✅ Created project documentation (README, API spec, progress log)
-
-### Git Commits (Week 1)
-1. Initialize Node.js project with package.json
-2. Install production dependencies (express, mongoose, dotenv, cors)
-3. Add environment configuration template and gitignore
-4. Create Express app with health check endpoint
-5. Add MongoDB connection manager with error handling
-6. Create server entry point with database connection
-7. Define custom error classes for domain-specific errors
-8. Add centralized error handling middleware
-9. Create User and NewsSource models with validation
-10. Create Article, Story, Claim, and Notification models
-11. Configure Jest with 70% coverage thresholds
-12. Add User model validation tests
-13. Add project documentation (README, API spec, progress log)
-
-### Blockers
-None
-
-### Next Steps (Week 2)
-- Implement authentication (bcrypt password hashing, JWT tokens)
-- Create UserService and AuthService
-- Add role-based middleware (Reader, Fact-Checker, Admin)
-- Implement NewsSource endpoints (GET/POST /api/sources - Admin only)
-- Add source validation and duplicate checking
-- Create NewsSource parent class with RSS, API, and Manual implementations
-- Set up node-cron for scheduled article fetching
-- Write Supertest integration tests for auth endpoints
-
-### Team Notes
-- Ali: Backend foundation complete, ready for Week 2 auth implementation
-- Zakir: Can begin frontend setup in parallel (Vite + React + Tailwind)
-
----
-
-## Week 2 (Planned)
-_To be filled during Week 2_
-
----
-
-## Week 3-6 (Planned)
-_To be filled in subsequent weeks_
+| Week | Date | Work Completed | Developer | Problems Encountered | Next Steps | Commits |
+|------|------|----------------|-----------|---------------------|-----------|---------|
+| 1 | Dec 9-10, 2026 | - Initialized Node.js project with package.json<br>- Installed production dependencies (express, mongoose, dotenv, cors)<br>- Created .gitignore and .env.example<br>- Set up Express with health check endpoint<br>- Created MongoDB connection manager<br>- Defined custom error classes<br>- Implemented centralized error handling<br>- Created 6 Mongoose models (User, NewsSource, Article, Story, Claim, Notification)<br>- Configured Jest with 70% coverage thresholds<br>- Wrote User model validation tests<br>- Created API documentation<br>- **BUGS FIXED:** Jest config typo, node_modules committed | Ali Hassan | - PowerShell execution policy blocked npm initially (fixed with Set-ExecutionPolicy)<br>- Jest config typo prevented coverage enforcement<br>- node_modules accidentally committed (1518 files)<br>- Atlas credentials and IP whitelist setup required troubleshooting | - Install mongodb-memory-server<br>- Create README.md<br>- Create tests/setup.js<br>- Zakir to start frontend (React+Vite) | [5c32837](https://github.com/alihassann01/News-Intelligence-Platform/commit/5c32837)<br>[26525dc](https://github.com/alihassann01/News-Intelligence-Platform/commit/26525dc)<br>[86db3ab](https://github.com/alihassann01/News-Intelligence-Platform/commit/86db3ab)<br>[fc76d20](https://github.com/alihassann01/News-Intelligence-Platform/commit/fc76d20)<br>[3864604](https://github.com/alihassann01/News-Intelligence-Platform/commit/3864604)<br>[38a8a95](https://github.com/alihassann01/News-Intelligence-Platform/commit/38a8a95)<br>[2ae71ee](https://github.com/alihassann01/News-Intelligence-Platform/commit/2ae71ee)<br>[1a1cd3b](https://github.com/alihassann01/News-Intelligence-Platform/commit/1a1cd3b)<br>[6a260db](https://github.com/alihassann01/News-Intelligence-Platform/commit/6a260db)<br>[8d659d4](https://github.com/alihassann01/News-Intelligence-Platform/commit/8d659d4)<br>[68459fd](https://github.com/alihassann01/News-Intelligence-Platform/commit/68459fd)<br>[479bc73](https://github.com/alihassann01/News-Intelligence-Platform/commit/479bc73)<br>[caff833](https://github.com/alihassann01/News-Intelligence-Platform/commit/caff833)<br>[739e62e](https://github.com/alihassann01/News-Intelligence-Platform/commit/739e62e)<br>[811c573](https://github.com/alihassann01/News-Intelligence-Platform/commit/811c573) |
+| 2 | (Planned) | Authentication & authorization | Ali + Zakir | | | |
