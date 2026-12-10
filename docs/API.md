@@ -94,6 +94,55 @@ Response (200):
 }
 ```
 
+#### Get Current User
+
+**GET /auth/me**
+
+Retrieve the authenticated user's profile.
+
+Authentication: Required
+
+Response (200):
+```json
+{
+  "user": {
+    "id": "user-id",
+    "name": "Ali Hassan",
+    "email": "ali@example.com",
+    "role": "Reader"
+  }
+}
+```
+
+#### Update User Role
+
+**PUT /auth/users/:id/role**
+
+Change another user's role (Admin only). Admins cannot change their own role.
+
+Authentication: Required (Admin role)
+
+Request Body:
+```json
+{
+  "role": "Reader|Fact-Checker|Admin"
+}
+```
+
+Response (200):
+```json
+{
+  "user": {
+    "id": "user-id",
+    "name": "Zakir",
+    "email": "zakir@example.com",
+    "role": "Fact-Checker"
+  }
+}
+```
+
+**Notes on roles at signup:** Only `Reader` and `Fact-Checker` can be self-selected at signup (requesting `Admin` returns 403). Admin accounts are granted by an existing Admin via this endpoint.
+
 ---
 
 ### Stories (Week 4)
@@ -304,6 +353,35 @@ Response (201):
     "url": "https://feeds.bbci.co.uk/news/rss.xml",
     "credibilityScore": 0.95,
     "isActive": true
+  }
+}
+```
+
+#### Toggle News Source
+
+**PATCH /sources/:id**
+
+Activate or deactivate a news source (Admin only).
+
+Authentication: Required (Admin role)
+
+Request Body:
+```json
+{
+  "isActive": false
+}
+```
+
+Response (200):
+```json
+{
+  "source": {
+    "id": "source-id",
+    "name": "BBC News",
+    "type": "RSS",
+    "url": "https://feeds.bbci.co.uk/news/rss.xml",
+    "credibilityScore": 0.95,
+    "isActive": false
   }
 }
 ```

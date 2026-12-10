@@ -6,6 +6,12 @@
   if (err.name === 'ValidationError') {
     statusCode = 400;
     errorName = err.name;
+  } else if (err.name === 'UnauthorizedError') {
+    statusCode = 401;
+    errorName = err.name;
+  } else if (err.name === 'ForbiddenError') {
+    statusCode = 403;
+    errorName = err.name;
   } else if (err.name === 'NotFoundError') {
     statusCode = 404;
     errorName = err.name;

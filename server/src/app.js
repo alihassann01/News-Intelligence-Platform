@@ -1,6 +1,8 @@
 ﻿const express = require('express');
 const cors = require('cors');
 const errorHandler = require('./middleware/errorHandler');
+const authRoutes = require('./routes/authRoutes');
+const sourceRoutes = require('./routes/sourceRoutes');
 
 const app = express();
 
@@ -15,6 +17,10 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString()
   });
 });
+
+// API routes
+app.use('/api/auth', authRoutes);
+app.use('/api/sources', sourceRoutes);
 
 // Error handling middleware (must be last)
 app.use(errorHandler);
