@@ -5,6 +5,20 @@
   }
 }
 
+class UnauthorizedError extends Error {
+  constructor(message = 'Authentication required') {
+    super(message);
+    this.name = 'UnauthorizedError';
+  }
+}
+
+class ForbiddenError extends Error {
+  constructor(message = 'Insufficient permissions') {
+    super(message);
+    this.name = 'ForbiddenError';
+  }
+}
+
 class NotFoundError extends Error {
   constructor(message) {
     super(message);
@@ -28,6 +42,8 @@ class ExternalServiceError extends Error {
 
 module.exports = {
   ValidationError,
+  UnauthorizedError,
+  ForbiddenError,
   NotFoundError,
   DuplicateArticleError,
   ExternalServiceError
