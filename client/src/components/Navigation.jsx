@@ -1,0 +1,43 @@
+import { Link } from 'react-router-dom';
+
+export default function Navigation() {
+  return (
+    <nav className="bg-blue-600 text-white">
+      <div className="container mx-auto px-4">
+        <div className="flex items-center justify-between h-16">
+          <div className="flex items-center">
+            <Link to="/" className="text-xl font-bold hover:text-blue-200 transition-colors">
+              News Intelligence Platform
+            </Link>
+          </div>
+          <div className="flex space-x-4">
+            <Link 
+              to="/" 
+              className="px-3 py-2 rounded-md hover:bg-blue-700 transition-colors"
+            >
+              Home
+            </Link>
+            <Link 
+              to="/stories" 
+              className="px-3 py-2 rounded-md hover:bg-blue-700 transition-colors"
+            >
+              Stories
+            </Link>
+            <Link 
+              to="/fact-check" 
+              className="px-3 py-2 rounded-md hover:bg-blue-700 transition-colors"
+            >
+              Fact Check
+            </Link>
+            <Link 
+              to="/login" 
+              className="px-3 py-2 rounded-md hover:bg-blue-700 transition-colors"
+            >
+              Login
+            </Link>
+          </div>
+        </div>
+      </div>
+    </nav>
+  );
+}
