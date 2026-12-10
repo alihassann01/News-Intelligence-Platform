@@ -1,6 +1,15 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 export default function Navigation() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
   return (
     <nav className="bg-blue-600 text-white">
       <div className="container mx-auto px-4">
@@ -10,31 +19,57 @@ export default function Navigation() {
               News Intelligence Platform
             </Link>
           </div>
-          <div className="flex space-x-4">
-            <Link 
-              to="/" 
+          <div className="flex items-center space-x-4">
+            <Link
+              to="/"
               className="px-3 py-2 rounded-md hover:bg-blue-700 transition-colors"
             >
               Home
             </Link>
-            <Link 
-              to="/stories" 
+            <Link
+              to="/stories"
               className="px-3 py-2 rounded-md hover:bg-blue-700 transition-colors"
             >
               Stories
             </Link>
-            <Link 
-              to="/fact-check" 
+            <Link
+              to="/fact-check"
               className="px-3 py-2 rounded-md hover:bg-blue-700 transition-colors"
             >
               Fact Check
             </Link>
-            <Link 
-              to="/login" 
-              className="px-3 py-2 rounded-md hover:bg-blue-700 transition-colors"
-            >
-              Login
-            </Link>
+
+            {user ? (
+              <>
+                <Link
+                  to="/profile"
+                  className="px-3 py-2 rounded-md hover:bg-blue-700 transition-colors"
+                >
+                  {user.name}
+                </Link>
+                <button
+                  onClick={handleLogout}
+                  className="px-3 py-2 rounded-md bg-blue-800 hover:bg-blue-900 transition-colors"
+                >
+                  Log Out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="px-3 py-2 rounded-md hover:bg-blue-700 transition-colors"
+                >
+                  Login
+                </Link>
+                <Link
+                  to="/signup"
+                  className="px-3 py-2 rounded-md bg-white text-blue-600 hover:bg-blue-100 transition-colors font-medium"
+                >
+                  Sign Up
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </div>
