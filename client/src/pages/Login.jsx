@@ -1,10 +1,32 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import Navigation from '../components/Navigation';
+import { login } from '../api/auth';
+import { useAuth } from '../context/AuthContext';
 
 function Login() {
-  const handleSubmit = (e) => {
+  const navigate = useNavigate();
+  const { saveAuth } = useAuth();
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log('Form submission ready for backend integration');
+    setError('');
+    setLoading(true);
+    try {
+      const res = await login(email, password);
+      saveAuth(res.data.token, res.data.user);
+      navigate('/');
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Login failed. Please try again.';
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -13,6 +35,13 @@ function Login() {
       <div className="container mx-auto p-8">
         <div className="max-w-md mx-auto">
           <h1 className="text-3xl font-bold mb-6">Login</h1>
+
+          {error && (
+            <div className="mb-4 p-3 bg-red-100 text-red-700 border border-red-300 rounded">
+              {error}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="border rounded p-6 w-full">
             <div className="mb-4">
               <label htmlFor="email" className="block mb-2 font-medium">
@@ -22,6 +51,8 @@ function Login() {
                 type="email"
                 id="email"
                 required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 className="w-full border rounded px-3 py-2"
               />
             </div>
@@ -33,14 +64,17 @@ function Login() {
                 type="password"
                 id="password"
                 required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 className="w-full border rounded px-3 py-2"
               />
             </div>
             <button
               type="submit"
-              className="w-full bg-blue-600 text-white rounded px-4 py-2 hover:bg-blue-700"
+              disabled={loading}
+              className="w-full bg-blue-600 text-white rounded px-4 py-2 hover:bg-blue-700 disabled:opacity-50"
             >
-              Login
+              {loading ? 'Logging in…' : 'Login'}
             </button>
             <p className="mt-4 text-center">
               Don't have an account?{' '}

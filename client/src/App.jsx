@@ -1,7 +1,9 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
+import Profile from './pages/Profile';
 import StoryFeed from './pages/StoryFeed';
 import FactCheckDashboard from './pages/FactCheckDashboard';
 
@@ -19,6 +21,10 @@ const router = createBrowserRouter([
     element: <Signup />,
   },
   {
+    path: '/profile',
+    element: <Profile />,
+  },
+  {
     path: '/stories',
     element: <StoryFeed />,
   },
@@ -29,7 +35,11 @@ const router = createBrowserRouter([
 ]);
 
 function App() {
-  return <RouterProvider router={router} />;
+  return (
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
+  );
 }
 
 export default App;
