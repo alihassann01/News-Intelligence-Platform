@@ -3,6 +3,7 @@ const cors = require('cors');
 const errorHandler = require('./middleware/errorHandler');
 const authRoutes = require('./routes/authRoutes');
 const sourceRoutes = require('./routes/sourceRoutes');
+const storyRoutes = require('./routes/storyRoutes');
 
 const app = express();
 
@@ -21,6 +22,7 @@ app.get('/api/health', (req, res) => {
 // API routes
 app.use('/api/auth', authRoutes);
 app.use('/api/sources', sourceRoutes);
+app.use('/api/stories', storyRoutes);
 
 // Error handling middleware (must be last)
 app.use(errorHandler);
