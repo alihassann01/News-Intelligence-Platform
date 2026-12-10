@@ -21,3 +21,6 @@ Thumbs.db
 
 # Kiro planning files
 .kiro/
+# Scratch output files
+*.txt
+!requirements.txt
