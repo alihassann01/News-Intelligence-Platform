@@ -145,7 +145,7 @@ Response (200):
 
 ---
 
-### Stories (Week 4)
+### Stories (Week 3)
 
 #### Get All Stories
 
@@ -182,39 +182,41 @@ Response (200):
 
 **GET /stories/:id**
 
-Retrieve detailed story with timeline.
+Retrieve detailed story with articles.
 
 Response (200):
 ```json
 {
-  "id": "story-id",
-  "title": "Story Title",
-  "firstSeenAt": "2025-01-15T08:00:00.000Z",
-  "articles": [
-    {
-      "id": "article-id",
-      "title": "Article Title",
-      "url": "https://example.com/article",
-      "source": {
-        "name": "BBC News",
-        "credibilityScore": 0.95
-      },
-      "publishedDate": "2025-01-15T09:00:00.000Z"
-    }
-  ],
-  "claimCount": 3
+  "story": {
+    "id": "story-id",
+    "title": "Story Title",
+    "firstSeenAt": "2025-01-15T08:00:00.000Z",
+    "claimCount": 3,
+    "articles": [
+      {
+        "id": "article-id",
+        "title": "Article Title",
+        "url": "https://example.com/article",
+        "source": {
+          "name": "BBC News",
+          "credibilityScore": 0.95
+        },
+        "publishedDate": "2025-01-15T09:00:00.000Z"
+      }
+    ]
+  }
 }
 ```
 
 ---
 
-### Claims (Week 5-6)
+### Claims (Week 4)
 
 #### Get Story Claims
 
 **GET /stories/:id/claims**
 
-Retrieve all claims for a story with credibility scores.
+Retrieve all claims for a story. Public endpoint, no authentication required.
 
 Response (200):
 ```json
@@ -222,17 +224,13 @@ Response (200):
   "claims": [
     {
       "id": "claim-id",
-      "text": "The event occurred at 3pm",
+      "text": "World leaders agreed to cut emissions by 50% by 2030.",
       "credibilityScore": 0.75,
-      "articles": ["article-id-1", "article-id-2"],
-      "conflicts": [
-        {
-          "claimId": "conflict-claim-id",
-          "text": "The event occurred at 5pm"
-        }
-      ],
+      "flagCount": 2,
       "verdict": "Unverified",
-      "flagCount": 2
+      "verdictBy": null,
+      "conflicts": ["conflict-claim-id"],
+      "articles": ["article-id"]
     }
   ]
 }
@@ -242,9 +240,9 @@ Response (200):
 
 **POST /claims/:id/flag**
 
-Reader flags a claim as disputed (max 5 per day per user).
+Flag a claim as disputed. Max 5 flags per user per day.
 
-Authentication: Required (Reader role)
+Authentication: Required
 
 Request Body:
 ```json
@@ -273,15 +271,15 @@ Error (429):
 
 **POST /claims/:id/verdict**
 
-Fact-Checker assigns verdict to a claim.
+Assign a verdict to a claim. Fact-Checker or Admin only.
 
-Authentication: Required (Fact-Checker role)
+Authentication: Required (Fact-Checker or Admin role)
 
 Request Body:
 ```json
 {
   "verdict": "True|False|Misleading|Unverified",
-  "notes": "Verification details"
+  "notes": "Optional verification details"
 }
 ```
 
@@ -291,7 +289,7 @@ Response (200):
   "claim": {
     "id": "claim-id",
     "verdict": "True",
-    "verdictBy": "fact-checker-id",
+    "verdictBy": "user-id",
     "verdictAt": "2025-01-15T10:00:00.000Z"
   }
 }
@@ -361,7 +359,7 @@ Response (201):
 
 **PATCH /sources/:id**
 
-Activate or deactivate a news source (Admin only).
+Activate or deactivate a news source.
 
 Authentication: Required (Admin role)
 
@@ -386,9 +384,30 @@ Response (200):
 }
 ```
 
+#### Ingest News Source
+
+**POST /sources/:id/ingest**
+
+Trigger RSS ingestion for a source. Fetches articles, deduplicates, groups into stories, and extracts claims.
+
+Authentication: Required (Admin role)
+
+Response (200):
+```json
+{
+  "message": "Ingestion complete",
+  "summary": {
+    "saved": 12,
+    "skipped": 3,
+    "errors": 0,
+    "claimsExtracted": 28
+  }
+}
+```
+
 ---
 
-### Notifications (Week 6)
+### Notifications (Week 5)
 
 #### Get User Notifications
 
@@ -446,4 +465,4 @@ All errors follow consistent format:
 ## Rate Limiting
 
 - Flag claims: 5 per day per user
-- General API requests: 100 per minute per IP (future)
+- General API requests: 100 per minute per IP (Week 6)
