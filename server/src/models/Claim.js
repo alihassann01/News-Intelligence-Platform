@@ -1,5 +1,11 @@
 ﻿const mongoose = require('mongoose');
 
+const flagSchema = new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  reason: { type: String, required: true },
+  flaggedAt: { type: Date, default: Date.now }
+}, { _id: false });
+
 const claimSchema = new mongoose.Schema({
   text: {
     type: String,
@@ -23,6 +29,7 @@ const claimSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Claim'
   }],
+  flags: [flagSchema],
   flagCount: {
     type: Number,
     min: 0,
@@ -35,6 +42,9 @@ const claimSchema = new mongoose.Schema({
   verdictBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User'
+  },
+  verdictNotes: {
+    type: String
   }
 }, {
   timestamps: true
