@@ -5,6 +5,7 @@ import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Profile from './pages/Profile';
 import StoryFeed from './pages/StoryFeed';
+import StoryDetail from './pages/StoryDetail';
 import FactCheckDashboard from './pages/FactCheckDashboard';
 
 const router = createBrowserRouter([
@@ -27,6 +28,10 @@ const router = createBrowserRouter([
   {
     path: '/stories',
     element: <StoryFeed />,
+  },
+  {
+    path: '/stories/:id',
+    element: <StoryDetail />,
   },
   {
     path: '/fact-check',
