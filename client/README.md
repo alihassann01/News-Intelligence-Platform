@@ -6,7 +6,7 @@ React-based frontend for the News Intelligence Platform, built with Vite and sty
 
 - **React** 18.x - UI library
 - **Vite** 4.x - Build tool and development server
-- **React Router** 6.x - Client-side routing
+- **React Router** 7.x - Client-side routing
 - **Tailwind CSS** 3.x - Utility-first CSS framework
 - **axios** 1.x - HTTP client for API communication
 
@@ -19,73 +19,88 @@ React-based frontend for the News Intelligence Platform, built with Vite and sty
 
 2. Configure environment variables:
    - Copy `.env.example` to `.env`
-   - Set `VITE_API_BASE_URL` to your backend API endpoint (default: `http://localhost:5000/api`)
+   - Set `VITE_API_BASE_URL=http://localhost:5000/api`
 
 ## Commands
 
-- **Development server** (runs on port 5173):
+- **Development server** (port 5173):
   ```bash
   npm run dev
   ```
-
-- **Build for production**:
+- **Production build:**
   ```bash
   npm run build
   ```
-
-- **Preview production build**:
+- **Preview build:**
   ```bash
   npm run preview
   ```
-
-- **Lint code**:
+- **Lint:**
   ```bash
   npm run lint
   ```
 
 ## Routing Structure
 
-The application uses React Router with the following routes:
-
-- `/` - Home page with platform introduction
-- `/login` - User login (UI only, pending Week 2 backend integration)
-- `/signup` - User registration (UI only, pending Week 2 backend integration)
-- `/stories` - Story feed displaying news stories
-- `/fact-check` - Fact-check dashboard for claims and verdicts
+| Path | Component | Status |
+|------|-----------|--------|
+| `/` | Home | ✅ Live |
+| `/login` | Login | ✅ Wired to `POST /api/auth/login` |
+| `/signup` | Signup | ✅ Wired to `POST /api/auth/signup` |
+| `/profile` | Profile | ✅ Shows name, email, role badge |
+| `/stories` | StoryFeed | ✅ Fetches real stories, pagination, search |
+| `/stories/:id` | StoryDetail | ✅ Fetches story with articles list |
+| `/fact-check` | FactCheckDashboard | ⏳ Week 4 |
 
 ## Project Structure
 
 ```
 client/
 ├── src/
-│   ├── pages/           # Route components
+│   ├── api/
+│   │   ├── auth.js          # axios instance + auth calls (signup, login, getMe)
+│   │   └── stories.js       # getStories, getStory
+│   ├── context/
+│   │   └── AuthContext.jsx  # Global auth state, token persistence
+│   ├── pages/
 │   │   ├── Home.jsx
 │   │   ├── Login.jsx
 │   │   ├── Signup.jsx
+│   │   ├── Profile.jsx
 │   │   ├── StoryFeed.jsx
+│   │   ├── StoryDetail.jsx
 │   │   └── FactCheckDashboard.jsx
-│   ├── components/      # Reusable UI components
-│   │   └── Navigation.jsx
-│   ├── styles/          # Global styles
+│   ├── components/
+│   │   ├── Navigation.jsx   # Auth-aware nav (login/logout, user name)
+│   │   └── StoryCard.jsx    # Story title, relative date, article/claim counts
+│   ├── styles/
 │   │   └── index.css
-│   ├── App.jsx          # Router configuration
-│   └── main.jsx         # Application entry point
-├── public/              # Static assets
-├── .env.example         # Environment variable template
-└── package.json         # Dependencies and scripts
+│   ├── App.jsx
+│   └── main.jsx
+├── public/
+├── .env.example
+└── package.json
 ```
 
-## Development Notes
+## Auth Flow
 
-- **Authentication pages** (Login, Signup) are UI-only skeletons. Forms currently log to console and await backend integration in Week 2.
-- All styling uses Tailwind CSS utility classes - no custom CSS files required.
-- The frontend is configured to communicate with the backend API at the base URL specified in environment variables.
+- On login/signup the JWT is stored in `localStorage`
+- `AuthContext` reads the token on page load and calls `GET /api/auth/me` to restore the session
+- Every axios request automatically attaches `Authorization: Bearer <token>` via a request interceptor
+- Logging out clears the token and resets user state
 
 ## Integration Status
 
-- ✅ Routing and navigation
-- ✅ Page skeletons and layouts
-- ✅ Tailwind CSS styling
-- ⏳ Backend API integration (Week 2)
-- ⏳ Authentication flow (Week 2)
-- ⏳ Data fetching and state management (Week 2)
+| Feature | Status |
+|---------|--------|
+| Routing and navigation | ✅ Week 1 |
+| Tailwind CSS styling | ✅ Week 1 |
+| Login / Signup forms wired to API | ✅ Week 2 |
+| JWT token storage and session restore | ✅ Week 2 |
+| Auth-aware Navigation (login/logout UI) | ✅ Week 2 |
+| Profile page | ✅ Week 2 |
+| Story Feed (fetch, paginate, search) | ✅ Week 3 |
+| Story Detail page | ✅ Week 3 |
+| Claims UI + flag + verdict | ⏳ Week 4 |
+| Notifications | ⏳ Week 5 |
+| Admin panel | ⏳ Week 5 |
