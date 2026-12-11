@@ -21,6 +21,9 @@
   } else if (err.name === 'ExternalServiceError') {
     statusCode = 502;
     errorName = err.name;
+  } else if (err.name === 'RateLimitError') {
+    statusCode = 429;
+    errorName = err.name;
   }
 
   // Mongoose duplicate key error
