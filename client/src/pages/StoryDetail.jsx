@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import Navigation from '../components/Navigation';
+import ClaimCard from '../components/ClaimCard';
 import { getStory } from '../api/stories';
+import { getStoryClaims } from '../api/claims';
 
 function formatDate(dateStr) {
   if (!dateStr) return '—';
@@ -13,7 +15,9 @@ function formatDate(dateStr) {
 function StoryDetail() {
   const { id } = useParams();
   const [story, setStory] = useState(null);
+  const [claims, setClaims] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [claimsLoading, setClaimsLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -29,6 +33,12 @@ function StoryDetail() {
         }
       })
       .finally(() => setLoading(false));
+
+    setClaimsLoading(true);
+    getStoryClaims(id)
+      .then((res) => setClaims(res.data.claims))
+      .catch(() => setClaims([]))
+      .finally(() => setClaimsLoading(false));
   }, [id]);
 
   return (
@@ -36,7 +46,6 @@ function StoryDetail() {
       <Navigation />
       <div className="container mx-auto p-8">
 
-        {/* Back link */}
         <Link to="/stories" className="text-blue-600 hover:underline text-sm mb-6 inline-block">
           ← Back to Stories
         </Link>
@@ -56,18 +65,18 @@ function StoryDetail() {
         {!loading && !error && story && (
           <>
             <h1 className="text-3xl font-bold mb-2">{story.title}</h1>
-            <p className="text-sm text-gray-500 mb-6">
+            <p className="text-sm text-gray-500 mb-8">
               First seen {formatDate(story.firstSeenAt)} ·{' '}
               {story.articles.length} article{story.articles.length !== 1 ? 's' : ''} ·{' '}
               {story.claimCount} claim{story.claimCount !== 1 ? 's' : ''}
             </p>
 
+            {/* Articles */}
             <h2 className="text-xl font-semibold mb-4">Articles</h2>
-
             {story.articles.length === 0 ? (
-              <p className="text-gray-500">No articles linked to this story yet.</p>
+              <p className="text-gray-500 mb-8">No articles linked to this story yet.</p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-3 mb-10">
                 {story.articles.map((article) => (
                   <div key={article.id} className="border rounded-lg p-4 bg-white hover:shadow-sm transition-shadow">
                     <a
@@ -79,19 +88,31 @@ function StoryDetail() {
                       {article.title}
                     </a>
                     <div className="flex gap-4 mt-1 text-sm text-gray-500">
-                      {article.source?.name && (
-                        <span>📡 {article.source.name}</span>
-                      )}
+                      {article.source?.name && <span>📡 {article.source.name}</span>}
                       {article.source?.credibilityScore !== undefined && (
-                        <span>
-                          Credibility: {Math.round(article.source.credibilityScore * 100)}%
-                        </span>
+                        <span>Credibility: {Math.round(article.source.credibilityScore * 100)}%</span>
                       )}
-                      {article.publishedDate && (
-                        <span>{formatDate(article.publishedDate)}</span>
-                      )}
+                      {article.publishedDate && <span>{formatDate(article.publishedDate)}</span>}
                     </div>
                   </div>
+                ))}
+              </div>
+            )}
+
+            {/* Claims */}
+            <h2 className="text-xl font-semibold mb-4">Claims</h2>
+            {claimsLoading && (
+              <div className="flex justify-center py-8">
+                <div className="w-6 h-6 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+              </div>
+            )}
+            {!claimsLoading && claims.length === 0 && (
+              <p className="text-gray-500">No claims extracted for this story yet.</p>
+            )}
+            {!claimsLoading && claims.length > 0 && (
+              <div className="space-y-3">
+                {claims.map((claim) => (
+                  <ClaimCard key={claim.id} claim={claim} showVerdictControls={false} />
                 ))}
               </div>
             )}
