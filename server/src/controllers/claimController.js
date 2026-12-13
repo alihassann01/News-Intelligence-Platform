@@ -1,0 +1,105 @@
+const Claim = require('../models/Claim');
+const Story = require('../models/Story');
+const { NotFoundError, ValidationError, ForbiddenError, RateLimitError } = require('../utils/errors');
+
+const FLAG_DAILY_LIMIT = 5;
+
+// GET /api/stories/:id/claims
+exports.getStoryClaims = async (req, res, next) => {
+  try {
+    const story = await Story.findById(req.params.id);
+    if (!story) throw new NotFoundError('Story not found');
+
+    const claims = await Claim.find({ story: req.params.id })
+      .populate('verdictBy', 'name')
+      .sort({ createdAt: -1 });
+
+    res.status(200).json({
+      claims: claims.map((c) => ({
+        id: c._id.toString(),
+        text: c.text,
+        credibilityScore: c.credibilityScore,
+        flagCount: c.flagCount,
+        verdict: c.verdict || 'Unverified',
+        verdictBy: c.verdictBy ? { id: c.verdictBy._id.toString(), name: c.verdictBy.name } : null,
+        conflicts: c.conflicts.map((id) => id.toString()),
+        articles: c.articles.map((id) => id.toString())
+      }))
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/claims/:id/flag  (Reader — authenticated)
+exports.flagClaim = async (req, res, next) => {
+  try {
+    const { reason } = req.body;
+    if (!reason) throw new ValidationError('Reason is required');
+
+    const claim = await Claim.findById(req.params.id);
+    if (!claim) throw new NotFoundError('Claim not found');
+
+    // Rate limit: max FLAG_DAILY_LIMIT flags per user per day
+    const since = new Date();
+    since.setHours(0, 0, 0, 0);
+
+    // We track flags on the claim document itself — a lightweight approach.
+    // For a full audit trail you'd use a separate FlagEvent collection.
+    const userFlagsToday = claim.flags
+      ? claim.flags.filter(
+          (f) =>
+            f.user.toString() === req.user._id.toString() &&
+            new Date(f.flaggedAt) >= since
+        ).length
+      : 0;
+
+    if (userFlagsToday >= FLAG_DAILY_LIMIT) {
+      throw new RateLimitError(`Daily flag limit reached (${FLAG_DAILY_LIMIT} flags per day)`);
+    }
+
+    claim.flagCount += 1;
+    if (!claim.flags) claim.flags = [];
+    claim.flags.push({ user: req.user._id, flaggedAt: new Date(), reason });
+    await claim.save();
+
+    res.status(200).json({ message: 'Claim flagged successfully', flagCount: claim.flagCount });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/claims/:id/verdict  (Fact-Checker or Admin)
+exports.setVerdict = async (req, res, next) => {
+  try {
+    const { verdict, notes } = req.body;
+    const VALID_VERDICTS = ['True', 'False', 'Misleading', 'Unverified'];
+
+    if (!verdict || !VALID_VERDICTS.includes(verdict)) {
+      throw new ValidationError(`Verdict must be one of: ${VALID_VERDICTS.join(', ')}`);
+    }
+
+    const claim = await Claim.findByIdAndUpdate(
+      req.params.id,
+      {
+        verdict,
+        verdictBy: req.user._id,
+        ...(notes ? { verdictNotes: notes } : {})
+      },
+      { returnDocument: 'after', runValidators: true }
+    );
+
+    if (!claim) throw new NotFoundError('Claim not found');
+
+    res.status(200).json({
+      claim: {
+        id: claim._id.toString(),
+        verdict: claim.verdict,
+        verdictBy: req.user._id.toString(),
+        verdictAt: claim.updatedAt
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};

@@ -40,11 +40,19 @@ class ExternalServiceError extends Error {
   }
 }
 
+class RateLimitError extends Error {
+  constructor(message = 'Rate limit exceeded') {
+    super(message);
+    this.name = 'RateLimitError';
+  }
+}
+
 module.exports = {
   ValidationError,
   UnauthorizedError,
   ForbiddenError,
   NotFoundError,
   DuplicateArticleError,
-  ExternalServiceError
+  ExternalServiceError,
+  RateLimitError
 };
