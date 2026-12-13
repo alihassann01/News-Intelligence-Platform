@@ -50,7 +50,7 @@ React-based frontend for the News Intelligence Platform, built with Vite and sty
 | `/profile` | Profile | ✅ Shows name, email, role badge |
 | `/stories` | StoryFeed | ✅ Fetches real stories, pagination, search |
 | `/stories/:id` | StoryDetail | ✅ Fetches story with articles list |
-| `/fact-check` | FactCheckDashboard | ⏳ Week 4 |
+| `/fact-check` | FactCheckDashboard | ✅ Real claims list, verdict submission |
 
 ## Project Structure
 
@@ -60,6 +60,7 @@ client/
 │   ├── api/
 │   │   ├── auth.js          # axios instance + auth calls (signup, login, getMe)
 │   │   └── stories.js       # getStories, getStory
+│   │   └── claims.js        # getStoryClaims, flagClaim, setVerdict
 │   ├── context/
 │   │   └── AuthContext.jsx  # Global auth state, token persistence
 │   ├── pages/
@@ -72,7 +73,8 @@ client/
 │   │   └── FactCheckDashboard.jsx
 │   ├── components/
 │   │   ├── Navigation.jsx   # Auth-aware nav (login/logout, user name)
-│   │   └── StoryCard.jsx    # Story title, relative date, article/claim counts
+│   │   ├── StoryCard.jsx    # Story title, relative date, article/claim counts
+│   │   └── ClaimCard.jsx    # Verdict badge, credibility bar, flag button, verdict controls
 │   ├── styles/
 │   │   └── index.css
 │   ├── App.jsx
@@ -101,6 +103,8 @@ client/
 | Profile page | ✅ Week 2 |
 | Story Feed (fetch, paginate, search) | ✅ Week 3 |
 | Story Detail page | ✅ Week 3 |
-| Claims UI + flag + verdict | ⏳ Week 4 |
+| Claims list on Story Detail | ✅ Week 4 |
+| ClaimCard (verdict badge, credibility bar, flag, verdict controls) | ✅ Week 4 |
+| Fact-Check Dashboard (real claims, verdict submission) | ✅ Week 4 |
 | Notifications | ⏳ Week 5 |
 | Admin panel | ⏳ Week 5 |

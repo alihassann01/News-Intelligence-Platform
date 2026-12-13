@@ -88,6 +88,6 @@ npm run seed:admin
 | 1 | Node/Express/MongoDB foundation, 6 models, Jest tests | Vite + React setup, routing, Tailwind, page skeletons |
 | 2 | JWT auth, role-based access, source management, 40 tests | Login/signup wired to API, AuthContext, Profile page |
 | 3 | RSS ingestion, story grouper, stories API, admin seed, 54 tests | Story Feed (fetch/paginate/search), Story Detail page |
-| 4 | Claims, conflict detection, flag + verdict routes | Claims UI, Fact-Check Dashboard *(planned)* |
+| 4 | Claims, conflict detection, flag + verdict routes, 80 tests | Claims UI, Fact-Check Dashboard *(done)* |
 | 5 | Notifications | Notification bell, Admin panel *(planned)* |
 | 6 | CORS, rate limiting, polish | Token expiry handling, role-based nav polish *(planned)* |
