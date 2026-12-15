@@ -1,6 +1,7 @@
 const Claim = require('../models/Claim');
+const { readBody } = require('../middleware/validateRequest');
 const Story = require('../models/Story');
-const { NotFoundError, ValidationError, ForbiddenError, RateLimitError } = require('../utils/errors');
+const { NotFoundError, ValidationError, RateLimitError } = require('../utils/errors');
 
 const FLAG_DAILY_LIMIT = 5;
 
@@ -34,8 +35,10 @@ exports.getStoryClaims = async (req, res, next) => {
 // POST /api/claims/:id/flag  (Reader — authenticated)
 exports.flagClaim = async (req, res, next) => {
   try {
-    const { reason } = req.body;
-    if (!reason) throw new ValidationError('Reason is required');
+    const { reason } = readBody(req);
+    if (typeof reason !== 'string' || !reason.trim() || reason.trim().length > 500) {
+      throw new ValidationError('Reason must contain 1 to 500 characters');
+    }
 
     const claim = await Claim.findById(req.params.id);
     if (!claim) throw new NotFoundError('Claim not found');
@@ -60,7 +63,7 @@ exports.flagClaim = async (req, res, next) => {
 
     claim.flagCount += 1;
     if (!claim.flags) claim.flags = [];
-    claim.flags.push({ user: req.user._id, flaggedAt: new Date(), reason });
+    claim.flags.push({ user: req.user._id, flaggedAt: new Date(), reason: reason.trim() });
     await claim.save();
 
     res.status(200).json({ message: 'Claim flagged successfully', flagCount: claim.flagCount });
@@ -69,10 +72,13 @@ exports.flagClaim = async (req, res, next) => {
   }
 };
 
-// POST /api/claims/:id/verdict  (Fact-Checker or Admin)
+// POST /api/claims/:id/verdict  (Fact-Checker)
 exports.setVerdict = async (req, res, next) => {
   try {
-    const { verdict, notes } = req.body;
+    const { verdict, notes } = readBody(req);
+    if (notes !== undefined && (typeof notes !== 'string' || notes.length > 1000)) {
+      throw new ValidationError('Notes must be a string with at most 1000 characters');
+    }
     const VALID_VERDICTS = ['True', 'False', 'Misleading', 'Unverified'];
 
     if (!verdict || !VALID_VERDICTS.includes(verdict)) {

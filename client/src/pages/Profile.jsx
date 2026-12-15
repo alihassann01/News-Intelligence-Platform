@@ -12,28 +12,9 @@ function Profile() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  if (!user) {
-    return (
-      <>
-        <Navigation />
-        <div className="container mx-auto p-8">
-          <p className="text-gray-600">
-            You're not logged in.{' '}
-            <button
-              onClick={() => navigate('/login')}
-              className="text-blue-600 hover:underline"
-            >
-              Log in
-            </button>
-          </p>
-        </div>
-      </>
-    );
-  }
-
   const handleLogout = () => {
     logout();
-    navigate('/');
+    navigate('/login', { replace: true });
   };
 
   return (

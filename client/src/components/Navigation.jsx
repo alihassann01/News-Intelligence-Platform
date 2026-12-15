@@ -7,7 +7,7 @@ export default function Navigation() {
 
   const handleLogout = () => {
     logout();
-    navigate('/');
+    navigate('/login', { replace: true });
   };
 
   return (
@@ -32,12 +32,14 @@ export default function Navigation() {
             >
               Stories
             </Link>
-            <Link
-              to="/fact-check"
-              className="px-3 py-2 rounded-md hover:bg-blue-700 transition-colors"
-            >
-              Fact Check
-            </Link>
+            {user?.role === 'Fact-Checker' && (
+              <Link
+                to="/fact-check"
+                className="px-3 py-2 rounded-md hover:bg-blue-700 transition-colors"
+              >
+                Fact Check
+              </Link>
+            )}
 
             {user ? (
               <>

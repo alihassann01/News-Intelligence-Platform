@@ -14,7 +14,7 @@ React-based frontend for the News Intelligence Platform, built with Vite and sty
 
 1. Install dependencies:
    ```bash
-   npm install
+   npm ci
    ```
 
 2. Configure environment variables:
@@ -22,6 +22,8 @@ React-based frontend for the News Intelligence Platform, built with Vite and sty
    - Set `VITE_API_BASE_URL=http://localhost:5000/api`
 
 ## Commands
+
+On Windows PowerShell, use `npm.cmd` if the execution policy blocks `npm.ps1`. Open the URL that Vite prints.
 
 - **Development server** (port 5173):
   ```bash
@@ -40,17 +42,17 @@ React-based frontend for the News Intelligence Platform, built with Vite and sty
   npm run lint
   ```
 
-## Routing Structure
+## Routes and access
 
-| Path | Component | Status |
-|------|-----------|--------|
-| `/` | Home | ✅ Live |
-| `/login` | Login | ✅ Wired to `POST /api/auth/login` |
-| `/signup` | Signup | ✅ Wired to `POST /api/auth/signup` |
-| `/profile` | Profile | ✅ Shows name, email, role badge |
-| `/stories` | StoryFeed | ✅ Fetches real stories, pagination, search |
-| `/stories/:id` | StoryDetail | ✅ Fetches story with articles list |
-| `/fact-check` | FactCheckDashboard | ⏳ Week 4 |
+| Route | Access | Behavior |
+|-------|--------|----------|
+| `/` | Public | Landing page |
+| `/login` | Public | Signs in and returns to a previously requested protected page when applicable |
+| `/signup` | Public | Creates a Reader account |
+| `/profile` | Signed in | Shows account information and logout |
+| `/stories` | Signed in | Lists, searches, and paginates stories |
+| `/stories/:id` | Signed in | Shows a story and its source articles |
+| `/fact-check` | Fact-Checker | Protected dashboard placeholder in this checkout |
 
 ## Project Structure
 
@@ -82,25 +84,14 @@ client/
 └── package.json
 ```
 
-## Auth Flow
+## Sessions
 
-- On login/signup the JWT is stored in `localStorage`
-- `AuthContext` reads the token on page load and calls `GET /api/auth/me` to restore the session
-- Every axios request automatically attaches `Authorization: Bearer <token>` via a request interceptor
-- Logging out clears the token and resets user state
+Login and signup store the returned JWT in `localStorage`. On page load, `AuthContext` restores the current account through `GET /api/auth/me`. Protected API requests send a Bearer token. A 401 for the active token clears the session and takes protected pages back to sign-in. A temporary failure while restoring the account offers a retry. Logging out clears the session and opens sign-in.
 
-## Integration Status
+The Fact-Check link is visible to Fact-Checkers. The same role check also applies when opening the dashboard URL directly. Claim review and notification UI are tracked separately in the [implementation plan](../project-design/06-Implementation-Plan.md).
 
-| Feature | Status |
-|---------|--------|
-| Routing and navigation | ✅ Week 1 |
-| Tailwind CSS styling | ✅ Week 1 |
-| Login / Signup forms wired to API | ✅ Week 2 |
-| JWT token storage and session restore | ✅ Week 2 |
-| Auth-aware Navigation (login/logout UI) | ✅ Week 2 |
-| Profile page | ✅ Week 2 |
-| Story Feed (fetch, paginate, search) | ✅ Week 3 |
-| Story Detail page | ✅ Week 3 |
-| Claims UI + flag + verdict | ⏳ Week 4 |
-| Notifications | ⏳ Week 5 |
-| Admin panel | ⏳ Week 5 |
+## M1 verification
+
+- The production build passed.
+- Browser checks with simulated API responses covered sign-in errors, return to a protected story link, Fact-Checker navigation and route access, session expiry, and logout.
+- Frontend lint still reports nine existing errors and one warning in `StoryCard.jsx` and `AuthContext.jsx`.

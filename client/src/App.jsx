@@ -1,5 +1,6 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { RequireAuth, RequireFactChecker } from './components/RequireAuth';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
@@ -22,20 +23,16 @@ const router = createBrowserRouter([
     element: <Signup />,
   },
   {
-    path: '/profile',
-    element: <Profile />,
-  },
-  {
-    path: '/stories',
-    element: <StoryFeed />,
-  },
-  {
-    path: '/stories/:id',
-    element: <StoryDetail />,
-  },
-  {
-    path: '/fact-check',
-    element: <FactCheckDashboard />,
+    element: <RequireAuth />,
+    children: [
+      { path: '/profile', element: <Profile /> },
+      { path: '/stories', element: <StoryFeed /> },
+      { path: '/stories/:id', element: <StoryDetail /> },
+      {
+        element: <RequireFactChecker />,
+        children: [{ path: '/fact-check', element: <FactCheckDashboard /> }],
+      },
+    ],
   },
 ]);
 

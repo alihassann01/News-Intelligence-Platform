@@ -3,74 +3,75 @@
 A full-stack news intelligence system for aggregating articles, tracking evolving stories, detecting conflicting claims, and enabling community-driven fact-checking.
 
 ## Team Members
-- **Ali Hassan** (Backend) — GitHub: @alihassann01
-- **Zakir** (Frontend) — GitHub: @zakirwali1122-debug
+- **Ali Hassan** (Backend foundation and current implementation) — GitHub: @alihassann01
+- **Zakir** (Frontend foundation and PR reviewer) — GitHub: @zakirwali1122-debug
 
 ## Tech Stack
 
 | Layer | Technology |
 |-------|-----------|
 | Backend | Node.js + Express + MongoDB (Mongoose) |
-| Auth | JWT (7-day tokens) + bcryptjs |
+| Auth | JWT (two-hour default) + bcryptjs |
 | Frontend | React 18 + Vite + Tailwind CSS |
 | HTTP Client | axios |
 | Testing | Jest + Supertest + mongodb-memory-server |
 
-## Monorepo Structure
+## Project layout
 
-```
-News Intelligence platfrom2/
-├── server/                  # Backend (Ali Hassan)
-│   ├── src/
-│   │   ├── config/          # Database connection
-│   │   ├── controllers/     # Route handlers
-│   │   ├── middleware/      # Auth, error handling
-│   │   ├── models/          # Mongoose models
-│   │   ├── routes/          # Express routers
-│   │   ├── services/        # Feed fetcher, ingestion, story grouper
-│   │   └── utils/           # Custom errors, token generator
-│   ├── scripts/             # Admin seed script
-│   └── tests/               # Jest test suites
-├── client/                  # Frontend (Zakir)
-│   └── src/
-│       ├── api/             # axios API calls
-│       ├── context/         # AuthContext
-│       ├── pages/           # Route components
-│       └── components/      # Reusable UI components
-└── docs/                    # API spec, wireframes
-```
+- [server](server/) contains the Express API, MongoDB models, services, administrative scripts, and backend tests.
+- [client](client/) contains the React application, routing, and API clients.
+- [docs](docs/) contains the API contract and wireframes.
+- [project-design](project-design/) contains the requirements, design, interactive prototype, and [implementation plan](project-design/06-Implementation-Plan.md).
 
-## Setup
+## Local setup
+
+Use a supported Node.js LTS release that meets the server dependencies' Node.js 20.19 minimum, plus a local or hosted MongoDB instance. The commands below use `npm.cmd` for Windows PowerShell. Use `npm` in shells without the PowerShell script-policy error.
 
 ### Backend
-```bash
-cd server
-npm install
-# Create server/.env (copy from .env.example, fill in MONGODB_URI and JWT_SECRET)
-npm run dev        # runs on port 5000
+
+From the repository root:
+
+```powershell
+Set-Location server
+npm.cmd ci
+if (-not (Test-Path .env)) { Copy-Item ../.env.example .env }
 ```
+
+Copy the template only when creating a new configuration. Set `MONGODB_URI` and `JWT_SECRET` in `server/.env`, then run `npm.cmd run dev`. The API defaults to port 5000. Check `http://localhost:5000/api/health` for liveness.
+
+### Browser origins and authentication
+
+Set `CORS_ORIGINS` in `server/.env` to a comma-separated list of permitted frontend origins. Development defaults allow localhost and 127.0.0.1 on ports 5173 and 5174. Production has no cross-origin allowlist unless configured. JWTs default to two hours when `JWT_EXPIRES_IN` is unset. Login and signup share a limit of 20 requests per IP per 15 minutes per server instance.
 
 ### Frontend
-```bash
-cd client
-npm install
-# Create client/.env with VITE_API_BASE_URL=http://localhost:5000/api
-npm run dev        # runs on port 5173
+
+From the repository root in another terminal:
+
+```powershell
+Set-Location client
+npm.cmd ci
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+npm.cmd run dev
 ```
 
-### Bootstrap first Admin
-```bash
-cd server
-# Add ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME to server/.env first
-npm run seed:admin
-```
+Use the template for a new configuration. The client defaults to `http://localhost:5173` and the environment template sets the API base URL to `http://localhost:5000/api`. If Vite selects a different port, open the URL it prints and add that origin to the API allowlist if required.
+
+### Bootstrap the first Admin
+
+Set `SEED_ADMIN_NAME`, `SEED_ADMIN_EMAIL`, and `SEED_ADMIN_PASSWORD` in `server/.env`. From `server/`, run `npm.cmd run seed:admin`. Reusing the same Admin email is safe. An email already assigned to a non-Admin account requires review through the ordinary role management workflow.
+
+### Review privileged accounts before deployment
+
+From the server folder, run `npm.cmd run audit:roles` against the database you intend to deploy. This read-only inventory lists Admin and Fact-Checker accounts. Keep its output private because it contains account emails. Confirm each appointment and demote any unapproved account using the existing Admin role endpoint. Verify that an authorized Admin remains available before rollout.
+
+The two-hour default does not shorten tokens issued earlier. If you need to invalidate existing sessions at rollout, coordinate a JWT_SECRET rotation across all API instances, then restart them together. Users will need to sign in again. Test the process on a disposable database and environment first.
 
 ## API Endpoints
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | GET | `/api/health` | None | Liveness check |
-| POST | `/api/auth/signup` | None | Register (Reader or Fact-Checker) |
+| POST | `/api/auth/signup` | None | Register as a Reader |
 | POST | `/api/auth/login` | None | Login, returns JWT |
 | GET | `/api/auth/me` | Bearer | Current user profile |
 | PUT | `/api/auth/users/:id/role` | Admin | Promote user role |
@@ -78,16 +79,22 @@ npm run seed:admin
 | POST | `/api/sources` | Admin | Add news source |
 | PATCH | `/api/sources/:id` | Admin | Toggle source active state |
 | POST | `/api/sources/:id/ingest` | Admin | Ingest articles from source |
-| GET | `/api/stories` | None | List stories (paginated, searchable) |
-| GET | `/api/stories/:id` | None | Story detail with articles |
+| GET | `/api/stories` | Bearer | List stories (paginated, searchable) |
+| GET | `/api/stories/:id` | Bearer | Story detail with articles |
+| GET | `/api/stories/:id/claims` | Bearer | Claims for a story |
+| POST | `/api/claims/:id/flag` | Bearer | Submit a claim flag |
+| POST | `/api/claims/:id/verdict` | Fact-Checker | Record a claim verdict |
 
-## Weekly Progress
+See [API documentation](docs/API.md) for request and response details.
 
-| Week | Ali (Backend) | Zakir (Frontend) |
-|------|--------------|-----------------|
-| 1 | Node/Express/MongoDB foundation, 6 models, Jest tests | Vite + React setup, routing, Tailwind, page skeletons |
-| 2 | JWT auth, role-based access, source management, 40 tests | Login/signup wired to API, AuthContext, Profile page |
-| 3 | RSS ingestion, story grouper, stories API, admin seed, 54 tests | Story Feed (fetch/paginate/search), Story Detail page |
-| 4 | Claims, conflict detection, flag + verdict routes | Claims UI, Fact-Check Dashboard *(planned)* |
-| 5 | Notifications | Notification bell, Admin panel *(planned)* |
-| 6 | CORS, rate limiting, polish | Token expiry handling, role-based nav polish *(planned)* |
+## M1 status and verification
+
+M1 is implemented locally and ready for PR review. Public signup creates a Reader; an Admin can assign roles; verdicts are restricted to Fact-Checkers. Story lists, story details, and story claims require sign-in. Opening a protected story link takes the user through sign-in and returns them to that story.
+
+| Check | Command | M1 result |
+|------|---------|-----------|
+| Backend tests from `server/` | `npm.cmd test -- --runInBand` | 88 tests passed across 9 suites |
+| Frontend build from `client/` | `npm.cmd run build` | Passed |
+| Frontend lint from `client/` | `npm.cmd run lint` | 9 existing errors and 1 existing warning |
+
+Browser checks with simulated API responses also passed for sign-in errors, protected story links, role restrictions, session expiry, and logout. See the [progress log](PROGRESS_LOG.md) for verification history and the [bug log](BUG_LOG.md) for open issues. M2 starts after M1 merges.

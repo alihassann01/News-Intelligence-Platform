@@ -6,111 +6,246 @@ This document tracks bugs found during development, their causes, and their fixe
 
 ## Bug #1: Health check URL returned "Cannot GET /health"
 
-**Date:** December 9, 2026  
-**Reported by:** Ali Hassan  
-**Severity:** Low  
+**Date:** December 9, 2026
+**Reported by:** Ali Hassan
+**Severity:** Low
 **Status:** FIXED (no code change needed)
 
 ### Description
 Opening `http://localhost:5000/health` in the browser showed "Cannot GET /health" even though the server was running and connected to MongoDB.
 
 ### Root Cause
-The health route is registered at `/api/health` in `server/src/app.js`, as defined in the API specification (`docs/API.md`). The request used the wrong path, so Express had no matching route and returned its default 404 response.
-
-### How Found
-Compared the browser URL with the route definition in `src/app.js` and with the Week 1 task list, which specifies `GET /api/health`.
+The health route is registered at `/api/health` in `server/src/app.js`. The request used the wrong path.
 
 ### Fix
-Requested the correct URL, `http://localhost:5000/api/health`, which returns:
-```json
-{ "status": "ok", "timestamp": "..." }
-```
-No source code change was required.
+Requested the correct URL `http://localhost:5000/api/health`. No source code change required.
 
 ### Lessons Learned
-- Check the API specification for the exact route path before testing an endpoint.
-- Keep every API route under the `/api` prefix so paths are predictable.
+- Always check the API spec for the exact route path before testing.
 
 ---
 
 ## Bug #2: Jest coverage thresholds were not enforced
 
-**Date:** December 9, 2026  
-**Reported by:** Ali Hassan  
-**Severity:** Medium  
+**Date:** December 9, 2026
+**Reported by:** Ali Hassan
+**Severity:** Medium
 **Status:** FIXED
 
 ### Description
-The Jest coverage thresholds (70% for branches, functions, lines and statements) were not being enforced. Running `npm test -- --coverage` did not fail when coverage was below 70%.
+Running `npm test -- --coverage` did not fail when coverage was below 70%.
 
 ### Root Cause
-Typo in `server/jest.config.js`: the option was written as `coverageThresholds` (plural) instead of `coverageThreshold` (singular). Jest ignored the unknown option.
-
-### How Found
-Jest printed a configuration warning when the tests were run:
-```
-Unknown option "coverageThresholds" with value {...} was found.
-Did you mean "coverageThreshold"?
-```
+Typo in `server/jest.config.js`: `coverageThresholds` (plural) instead of `coverageThreshold` (singular).
 
 ### Fix
-Renamed the option in `server/jest.config.js`:
-```javascript
-// Before (wrong)
-coverageThresholds: {
-  global: { branches: 70, functions: 70, lines: 70, statements: 70 }
-}
-
-// After (correct)
-coverageThreshold: {
-  global: { branches: 70, functions: 70, lines: 70, statements: 70 }
-}
-```
+Renamed the option to `coverageThreshold` in `jest.config.js`.
 
 ### Fixing Commit
-[739e62e](https://github.com/alihassann01/News-Intelligence-Platform/commit/739e62e) - Fix Jest config typo: coverageThresholds -> coverageThreshold
-
-### Lessons Learned
-- Read Jest warnings about unknown configuration options.
-- Run Jest with `--coverage` once after setup to confirm the thresholds are active.
+[739e62e](https://github.com/alihassann01/News-Intelligence-Platform/commit/739e62e)
 
 ---
 
 ## Bug #3: node_modules was committed to the repository
 
-**Date:** December 9, 2026  
-**Reported by:** Ali Hassan  
-**Severity:** High  
+**Date:** December 9, 2026
+**Reported by:** Ali Hassan
+**Severity:** High
 **Status:** FIXED
 
 ### Description
-The `server/node_modules/` directory was committed to Git, which bloated the repository and goes against standard practice.
+`server/node_modules/` was committed to Git, bloating the repository.
 
 ### Root Cause
-Dependencies were installed and committed in `26525dc` before the `.gitignore` file was added in `86db3ab`. Git had already started tracking `node_modules`, so the later ignore rule had no effect on those files.
-
-### How Found
-`git status` showed modified files inside `node_modules`, and `git ls-files server/node_modules` listed the tracked files.
+Dependencies were installed before `.gitignore` was created.
 
 ### Fix
-Stopped tracking the folder while keeping the files on disk:
-```powershell
-git rm -r --cached server/node_modules/
-git commit -m "Remove node_modules from Git tracking and document bug"
 ```
-The history was not rewritten. The mistake remains visible in earlier commits and the fix is a new commit.
+git rm -r --cached server/node_modules/
+```
 
 ### Fixing Commit
-[811c573](https://github.com/alihassann01/News-Intelligence-Platform/commit/811c573) - Remove node_modules from Git tracking and document bug
-
-### Lessons Learned
-- Create `.gitignore` before installing dependencies, ideally in the first commit.
-- Check `git status` before every commit.
+[811c573](https://github.com/alihassann01/News-Intelligence-Platform/commit/811c573)
 
 ---
 
+## Bug #4: MongoDB driver handshake fails under Jest (empty client metadata)
+
+**Date:** December 10, 2026
+**Reported by:** Ali Hassan
+**Severity:** High
+**Status:** FIXED
+
+### Description
+All route tests failed with `MongooseServerSelectionError: Missing required sub-document 'driver' in the client metadata document` when using `mongodb-memory-server`.
+
+### Root Cause
+Starting with `mongodb` driver 7.6+, the client metadata handshake is built using `await import('os')`. Jest runs specs in a vm sandbox that rejects dynamic imports, so the metadata document goes out as `{}`. The server refuses the connection. Outside Jest the import works fine.
+
+Reference: [Automattic/mongoose#16596](https://github.com/Automattic/mongoose/issues/16596)
+
+### Fix
+Pass the `os` module explicitly via `runtimeAdapters` in `mongoose.connect`:
+```javascript
+const os = require('os');
+await mongoose.connect(uri, { runtimeAdapters: { os } });
+```
+Applied in `server/tests/db.js`.
+
+### Fixing Commit
+[d610190](https://github.com/alihassann01/News-Intelligence-Platform/commit/d610190)
+
+---
+
+## Bug #5: Mongoose 9 async pre-save hook crashes with "next is not a function"
+
+**Date:** December 10, 2026
+**Reported by:** Ali Hassan
+**Severity:** High
+**Status:** FIXED
+
+### Description
+Every signup request returned 500. The error was `TypeError: next is not a function` thrown inside the User model's bcrypt pre-save hook.
+
+### Root Cause
+In Mongoose 9, async `pre('save')` hooks do not receive a `next` callback. Calling `next()` or `next(err)` throws because the argument is `undefined`.
+
+### Fix
+Removed the `next` parameter. The async hook now simply returns or throws:
+```javascript
+// Before (broken in Mongoose 9)
+userSchema.pre('save', async function (next) {
+  ...
+  next();
+});
+
+// After (correct)
+userSchema.pre('save', async function () {
+  ...
+  // just return or throw — Mongoose handles it
+});
+```
+
+### Fixing Commit
+[d610190](https://github.com/alihassann01/News-Intelligence-Platform/commit/d610190)
+
+---
+
+## Bug #6: Story grouper duplicate-article check always fails (ObjectId reference comparison)
+
+**Date:** December 13, 2026
+**Reported by:** Ali Hassan (audit)
+**Severity:** Medium
+**Status:** OPEN (partial fix in the working tree)
+
+### Description
+On every ingest, the same article was being added to its story's `articles` array multiple times. Re-ingesting the same source would cause the array to grow indefinitely.
+
+### Root Cause
+`story.articles.includes(article._id)` performs a strict reference (`===`) comparison. Mongoose ObjectIds are objects, so two ObjectIds with the same value are never `===` equal. The check always returned `false`, so the article was always pushed again.
+
+### Fix
+Replaced `.includes()` with `.some()` using string comparison:
+```javascript
+const alreadyLinked = story.articles.some(
+  (id) => id.toString() === article._id.toString()
+);
+if (!alreadyLinked) {
+  story.articles.push(article._id);
+  await story.save();
+}
+```
+
+### Fixed In
+`server/src/services/storyGrouper.js` — post Week 4 audit
+
+---
+
+## Bug #7: Ingestion batch errors were silently swallowed
+
+**Date:** December 13, 2026
+**Reported by:** Ali Hassan (audit)
+**Severity:** Low
+**Status:** FIXED
+
+### Description
+When an individual article failed to process during ingestion, the error was caught and `summary.errors` was incremented but nothing was logged. Failed articles were impossible to debug.
+
+### Fix
+Added a `console.error` log in the catch block:
+```javascript
+console.error(`[ingestSource] Failed to process article "${item.url}":`, err.message);
+```
+
+### Fixed In
+`server/src/services/ingestionService.js` — post Week 4 audit
+
+---
+
+## Bug #8: Error handler logged full stack traces in production
+
+**Date:** December 13, 2026
+**Reported by:** Ali Hassan (audit)
+**Severity:** Medium
+**Status:** FIXED
+
+### Description
+`console.error(err)` in the error handler logged the full error object (including stack trace) regardless of `NODE_ENV`. This leaks internal implementation details in production logs.
+
+### Fix
+The M1 handler logs a generic failure with a status and error category. Client responses for unexpected failures use a generic message without a stack trace.
+
+### Fixed In
+`server/src/middleware/errorHandler.js` — post Week 4 audit
+
+---
+
+## Bug #9: Dead import in claimController (ForbiddenError never used)
+
+**Date:** December 13, 2026
+**Reported by:** Ali Hassan (audit)
+**Severity:** Low
+**Status:** FIXED
+
+### Description
+`claimController.js` imported `ForbiddenError` from the errors utility but never used it. Role enforcement is handled by the `authorize` middleware, not the controller.
+
+### Fix
+Removed `ForbiddenError` from the import.
+
+### Fixed In
+`server/src/controllers/claimController.js` — post Week 4 audit
+
+---
+
+## M1 findings (16 December 2026)
+
+The five fixes below passed local verification. Their fixing commit and PR links are pending review.
+
+| ID and issue | How found and cause | Fix and verification |
+|--------------|----------------------|----------------------|
+| **#10 Privileged role selection at signup** | Code review and auth route tests showed signup accepted the Fact-Checker role. Verdict permissions also included Admins. | Signup always creates a Reader and rejects privileged role requests. The verdict route checks for an appointed Fact-Checker. Auth and claims tests passed. |
+| **#11 Admin bootstrap used a default password and printed credentials** | Review of the seed script and README showed a built-in password, password logging, and inconsistent variable names. | Require explicit seed settings and keep credentials out of output. Temporary database checks covered creation, repeat runs, missing configuration, and rejection of an existing Reader email. |
+| **#12 API input errors could surface as server failures** | Review of the request handling showed that invalid IDs and malformed request bodies could reach database queries or bypass the intended error mapping. | Validate request shape and IDs at the boundary. Map malformed JSON to 400 and large bodies to 413. Return generic unexpected errors. API regression tests passed. |
+| **#13 Expired sessions and direct story links lost the intended page** | The previous client used a request interceptor only and always navigated home after login. | Handle 401 responses for the active session, guard protected routes, and preserve the original story URL through authentication. Browser checks with simulated API responses passed for expiry, redirects and logout. |
+| **#14 Story search interpreted input as a regular expression** | Controller review found user search text sent directly as a MongoDB regex. | Escape punctuation and enforce search and pagination bounds. A regression test distinguishes a title with literal parentheses from similar titles. |
+
+## Open items
+
+### Bug #15: Flag limit is per claim instead of per user
+
+The controller counts flags on the selected claim using the server's local day. A user can exceed five submissions by flagging multiple claims, and repeated flags on the same claim are still possible. The existing quota test uses one claim. Track a per-user UTC quota and unique flags in M3.
+
+### Bug #16: Retrying ingestion can skip partially processed articles
+
+The service inserts the article before linking its story and claims. If a later operation fails, a retry sees the URL and skips the incomplete record. Add durable processing state and retry coverage in M2.
+
+### Bug #17: Frontend lint still fails
+
+The M1 lint run reported nine errors and one warning. StoryCard lacks prop validation, and AuthContext still has a provider prop validation error and a Fast Refresh warning. The production build passed.
+
 ## Summary
 
-**Total bugs logged:** 3  
-**Fixed:** 3  
-**Open:** 0
+- **Total logged:** 17
+- **Fixed or verified locally:** 13
+- **Open:** 4 (#6, #15, #16, #17)

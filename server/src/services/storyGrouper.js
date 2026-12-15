@@ -62,7 +62,10 @@ const groupArticle = async (article) => {
   const story = await findOrCreateStory(article.title);
 
   // Add article to story if not already there
-  if (!story.articles.includes(article._id)) {
+  const alreadyLinked = story.articles.some(
+    (id) => id.toString() === article._id.toString()
+  );
+  if (!alreadyLinked) {
     story.articles.push(article._id);
     await story.save();
   }

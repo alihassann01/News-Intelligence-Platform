@@ -8,11 +8,9 @@
   coveragePathIgnorePatterns: [
     '<rootDir>/src/server.js',
     '<rootDir>/src/config/',
-    // Models not yet wired to endpoints (Weeks 5-6)
-    '<rootDir>/src/models/Article.js',
-    '<rootDir>/src/models/Story.js',
+    // Notification model (Week 5 scope — not yet wired to endpoints)
     '<rootDir>/src/models/Notification.js',
-    // Feed fetcher makes real HTTP calls
+    // Feed fetcher makes real HTTP calls — integration tested via ingest route
     '<rootDir>/src/services/feedFetcher.js',
     // Ingestion service is integration-level
     '<rootDir>/src/services/ingestionService.js',

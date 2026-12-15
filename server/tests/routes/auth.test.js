@@ -7,7 +7,7 @@ const generateToken = require('../../src/utils/generateToken');
 const readerUser = {
   name: 'Test Reader',
   email: 'reader@example.com',
-  password: 'password123',
+  password: 'Password123',
   role: 'Reader'
 };
 
@@ -66,13 +66,14 @@ describe('Auth routes', () => {
       expect(res.body.error).toBe('ForbiddenError');
     });
 
-    it('allows Fact-Checker self-signup', async () => {
+    it('rejects Fact-Checker self-signup without creating an account', async () => {
       const res = await request(app)
         .post('/api/auth/signup')
         .send({ ...readerUser, role: 'Fact-Checker' });
 
-      expect(res.status).toBe(201);
-      expect(res.body.user.role).toBe('Fact-Checker');
+      expect(res.status).toBe(403);
+      expect(res.body.error).toBe('ForbiddenError');
+      expect(await User.exists({ email: readerUser.email })).toBeNull();
     });
   });
 

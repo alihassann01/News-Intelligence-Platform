@@ -76,6 +76,8 @@ const ingestSource = async (sourceId) => {
 
       summary.saved++;
     } catch (err) {
+      // Log the error so it's visible during debugging, but don't fail the whole batch
+      console.error(`[ingestSource] Failed to process article "${item.url}":`, err.message);
       summary.errors++;
     }
   }

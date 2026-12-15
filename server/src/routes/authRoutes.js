@@ -1,10 +1,22 @@
 const router = require('express').Router();
+const { validateId } = require('../middleware/validateRequest');
 const { signup, login, getMe, updateRole } = require('../controllers/authController');
 const { authenticate, authorize } = require('../middleware/auth');
 
-router.post('/signup', signup);
-router.post('/login', login);
+const { rateLimit } = require('express-rate-limit');
+const { RateLimitError } = require('../utils/errors');
+
+const limitAuthRequests = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  handler: (req, res, next) => next(new RateLimitError('Too many authentication requests. Try again later.'))
+});
+
+router.post('/signup', limitAuthRequests, signup);
+router.post('/login', limitAuthRequests, login);
 router.get('/me', authenticate, getMe);
-router.put('/users/:id/role', authenticate, authorize('Admin'), updateRole);
+router.put('/users/:id/role', authenticate, authorize('Admin'), validateId, updateRole);
 
 module.exports = router;

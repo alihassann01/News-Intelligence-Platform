@@ -8,6 +8,7 @@ const User = require('../../src/models/User');
 const generateToken = require('../../src/utils/generateToken');
 
 let adminToken;
+let readerToken;
 let sourceId;
 
 const seedData = async () => {
@@ -15,6 +16,10 @@ const seedData = async () => {
     name: 'Admin', email: 'admin@test.com', password: 'password123', role: 'Admin'
   });
   adminToken = generateToken(admin._id, 'Admin');
+  const reader = await User.create({
+    name: 'Reader', email: 'reader@test.com', password: 'password123', role: 'Reader'
+  });
+  readerToken = generateToken(reader._id, 'Reader');
 
   const source = await NewsSource.create({
     name: 'Test Feed', type: 'RSS', url: 'https://example.com/rss', credibilityScore: 0.8
@@ -41,8 +46,25 @@ describe('Story routes', () => {
   beforeEach(async () => { await clear(); await seedData(); });
 
   describe('GET /api/stories', () => {
+    it('requires authentication for the story list and story detail', async () => {
+      const list = await request(app).get('/api/stories');
+      const detail = await request(app).get('/api/stories/000000000000000000000000');
+      expect([list.status, detail.status]).toEqual([401, 401]);
+    });
+
+    it('validates parameters for authenticated readers', async () => {
+      const browse = request(app).get('/api/stories').set('Authorization', 'Bearer ' + readerToken);
+      expect((await browse.query({ limit: 51 })).status).toBe(400);
+      const longSearch = await request(app).get('/api/stories')
+        .set('Authorization', 'Bearer ' + readerToken).query({ search: 'a'.repeat(101) });
+      const invalidId = await request(app).get('/api/stories/invalid-id')
+        .set('Authorization', 'Bearer ' + readerToken);
+      expect([longSearch.status, invalidId.status]).toEqual([400, 400]);
+    });
+
     it('returns a paginated list of stories', async () => {
-      const res = await request(app).get('/api/stories');
+      const res = await request(app).get('/api/stories')
+        .set('Authorization', 'Bearer ' + readerToken);
 
       expect(res.status).toBe(200);
       expect(res.body.stories).toHaveLength(1);
@@ -55,11 +77,21 @@ describe('Story routes', () => {
     it('filters by search query', async () => {
       await Story.create({ title: 'Stock Market Crash 2026', firstSeenAt: new Date() });
 
-      const res = await request(app).get('/api/stories?search=climate');
+      const res = await request(app).get('/api/stories?search=climate')
+        .set('Authorization', 'Bearer ' + readerToken);
 
       expect(res.status).toBe(200);
       expect(res.body.stories).toHaveLength(1);
       expect(res.body.stories[0].title).toMatch(/Climate/i);
+    });
+
+    it('treats punctuation in searches as literal text', async () => {
+      await Story.create({ title: 'Climate report (draft)', firstSeenAt: new Date() });
+      await Story.create({ title: 'Climate report draft', firstSeenAt: new Date() });
+      const res = await request(app).get('/api/stories').query({ search: '(draft)' })
+        .set('Authorization', 'Bearer ' + readerToken);
+      expect(res.status).toBe(200);
+      expect(res.body.stories.map((story) => story.title)).toEqual(['Climate report (draft)']);
     });
 
     it('respects page and limit params', async () => {
@@ -67,7 +99,8 @@ describe('Story routes', () => {
         await Story.create({ title: `Extra Story ${i}`, firstSeenAt: new Date() });
       }
 
-      const res = await request(app).get('/api/stories?page=2&limit=3');
+      const res = await request(app).get('/api/stories?page=2&limit=3')
+        .set('Authorization', 'Bearer ' + readerToken);
 
       expect(res.status).toBe(200);
       expect(res.body.stories).toHaveLength(3);
@@ -75,7 +108,8 @@ describe('Story routes', () => {
     });
 
     it('returns empty list when no stories match search', async () => {
-      const res = await request(app).get('/api/stories?search=xyznothing');
+      const res = await request(app).get('/api/stories?search=xyznothing')
+        .set('Authorization', 'Bearer ' + readerToken);
 
       expect(res.status).toBe(200);
       expect(res.body.stories).toHaveLength(0);
@@ -86,7 +120,8 @@ describe('Story routes', () => {
   describe('GET /api/stories/:id', () => {
     it('returns a story with populated articles', async () => {
       const story = await Story.findOne();
-      const res = await request(app).get(`/api/stories/${story._id}`);
+      const res = await request(app).get(`/api/stories/${story._id}`)
+        .set('Authorization', 'Bearer ' + readerToken);
 
       expect(res.status).toBe(200);
       expect(res.body.story.title).toBe('Climate Summit Agreement Reached');
@@ -96,7 +131,8 @@ describe('Story routes', () => {
     });
 
     it('returns 404 for unknown id', async () => {
-      const res = await request(app).get('/api/stories/000000000000000000000000');
+      const res = await request(app).get('/api/stories/000000000000000000000000')
+        .set('Authorization', 'Bearer ' + readerToken);
 
       expect(res.status).toBe(404);
       expect(res.body.error).toBe('NotFoundError');

@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const { UnauthorizedError, ForbiddenError } = require('../utils/errors');
 
@@ -17,6 +18,10 @@ const authenticate = async (req, res, next) => {
     try {
       decoded = jwt.verify(token, process.env.JWT_SECRET);
     } catch (err) {
+      throw new UnauthorizedError('Invalid or expired token');
+    }
+
+    if (!mongoose.isObjectIdOrHexString(decoded?.id)) {
       throw new UnauthorizedError('Invalid or expired token');
     }
 
