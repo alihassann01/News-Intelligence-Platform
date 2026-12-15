@@ -5,6 +5,7 @@ const authRoutes = require('./routes/authRoutes');
 const sourceRoutes = require('./routes/sourceRoutes');
 const storyRoutes = require('./routes/storyRoutes');
 const claimRoutes = require('./routes/claimRoutes');
+const articleRoutes = require('./routes/articleRoutes');
 
 const app = express();
 
@@ -32,6 +33,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/sources', sourceRoutes);
 app.use('/api/stories', storyRoutes);
 app.use('/api/claims', claimRoutes);
+app.use('/api/articles', articleRoutes);
 
 // Unmatched routes use the same JSON error format.
 app.use((req, res) => {

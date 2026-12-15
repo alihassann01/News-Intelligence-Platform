@@ -2,11 +2,12 @@ const Article = require('../models/Article');
 const Claim = require('../models/Claim');
 const Story = require('../models/Story');
 const NewsSource = require('../models/NewsSource');
-const { fetchFeed } = require('./feedFetcher');
+const { getSourceAdapter } = require('./sourceAdapters');
+const normalizeArticle = require('./articleInput');
 const { groupArticle } = require('./storyGrouper');
 const { extractClaims } = require('./claimExtractor');
 const { findConflicts } = require('./conflictDetector');
-const { NotFoundError, ExternalServiceError } = require('../utils/errors');
+const { NotFoundError, ExternalServiceError, ValidationError } = require('../utils/errors');
 
 /**
  * Ingest all articles from a news source.
@@ -19,29 +20,29 @@ const ingestSource = async (sourceId) => {
   const source = await NewsSource.findById(sourceId);
   if (!source) throw new NotFoundError('Source not found');
   if (!source.isActive) throw new ExternalServiceError('Source is inactive');
+  const adapter = getSourceAdapter(source.type);
+  if (!adapter || source.type === 'Manual') throw new ValidationError('Use article import for manual sources');
   if (!source.url) throw new ExternalServiceError('Source has no URL to fetch');
 
   let items;
   try {
-    items = await fetchFeed(source.url);
-  } catch (err) {
-    throw new ExternalServiceError(`Failed to fetch feed: ${err.message}`);
+    items = await adapter.fetchArticles(source);
+  } catch {
+    throw new ExternalServiceError('Failed to load feed');
   }
+  return processArticles(source, items);
+};
 
+const processArticles = async (source, items, { stopOnError = false } = {}) => {
   const summary = { saved: 0, skipped: 0, errors: 0, claimsExtracted: 0 };
 
   for (const item of items) {
     try {
-      const exists = await Article.findOne({ url: item.url });
+      const input = normalizeArticle(item, { allowEmptyContent: source.type === 'RSS' });
+      const exists = await Article.exists({ url: input.url });
       if (exists) { summary.skipped++; continue; }
 
-      const article = await Article.create({
-        title: item.title,
-        url: item.url,
-        content: item.content,
-        publishedDate: item.publishedDate,
-        source: source._id
-      });
+      const article = await Article.create({ ...input, source: source._id });
 
       const story = await groupArticle(article);
 
@@ -76,8 +77,8 @@ const ingestSource = async (sourceId) => {
 
       summary.saved++;
     } catch (err) {
-      // Log the error so it's visible during debugging, but don't fail the whole batch
-      console.error(`[ingestSource] Failed to process article "${item.url}":`, err.message);
+      if (stopOnError) throw err;
+      console.error('Could not process a feed article', { sourceId: source.id, error: err.name });
       summary.errors++;
     }
   }
@@ -85,4 +86,16 @@ const ingestSource = async (sourceId) => {
   return summary;
 };
 
-module.exports = { ingestSource };
+const importArticle = async (sourceId, input) => {
+  const source = await NewsSource.findById(sourceId);
+  if (!source) throw new NotFoundError('Source not found');
+  if (!source.isActive || source.type !== 'Manual') {
+    throw new ValidationError('Article import requires an active Manual source');
+  }
+
+  const adapter = getSourceAdapter(source.type);
+  const items = await adapter.fetchArticles(source, input);
+  return processArticles(source, items, { stopOnError: true });
+};
+
+module.exports = { ingestSource, importArticle };

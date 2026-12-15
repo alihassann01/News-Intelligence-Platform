@@ -328,7 +328,7 @@ Response (200):
 
 **POST /sources**
 
-Add a new news source configuration.
+Add a new news source configuration. RSS and API sources require a feed URL. Manual sources can omit it. The existing credibilityScore scale remains 0 to 1.
 
 Authentication: Required (Admin role)
 
@@ -336,9 +336,10 @@ Request Body:
 ```json
 {
   "name": "BBC News",
-  "type": "RSS|API|Manual",
+  "type": "RSS",
   "url": "https://feeds.bbci.co.uk/news/rss.xml",
-  "credibilityScore": 0.95
+  "credibilityScore": 0.95,
+  "originGroup": "BBC"
 }
 ```
 
@@ -356,18 +357,19 @@ Response (201):
 }
 ```
 
-#### Toggle News Source
+#### Update News Source
 
 **PATCH /sources/:id**
 
-Activate or deactivate a news source.
+Update one or more of isActive, credibilityScore, or originGroup. Send null for originGroup to clear it. Unspecified fields retain their stored values.
 
 Authentication: Required (Admin role)
 
 Request Body:
 ```json
 {
-  "isActive": false
+  "isActive": false,
+  "originGroup": "BBC"
 }
 ```
 
@@ -389,7 +391,24 @@ Response (200):
 
 **POST /sources/:id/ingest**
 
-Trigger RSS ingestion for a source. Fetches articles, deduplicates, groups into stories, and extracts claims.
+Trigger ingestion for an RSS or API source. Fetches articles, groups them into stories, and extracts claims. Manual sources return 400 on this endpoint. Both pull adapters require public HTTP(S) destinations, recheck redirects, and limit a response to 2 MiB with a ten-second request deadline.
+
+For `type: "API"`, the source URL must return this JSON structure:
+
+```json
+{
+  "articles": [
+    {
+      "title": "City council issues restoration update",
+      "url": "https://example.com/council/update",
+      "content": "The council confirmed that 26 homes were restored.",
+      "publishedDate": "2025-01-10T09:00:00Z"
+    }
+  ]
+}
+```
+
+API and manual articles require a title of up to 300 characters, an HTTP(S) article URL, nonblank text of up to 50,000 characters, and an ISO 8601 publication timestamp with a timezone. The timestamp cannot be in the future. RSS entries may omit a body or publication date. Invalid items in a valid feed increment `summary.errors` while other entries continue to process.
 
 Authentication: Required (Admin role)
 
@@ -407,6 +426,24 @@ Response (200):
 ```
 
 ---
+
+### Manual Article Import
+
+**POST /articles/import**
+
+Authentication: Required (Admin or Fact-Checker role). Supply an existing active source of type `Manual`. Import uses the same article processing as RSS and JSON, without fetching the article URL.
+
+```json
+{
+  "sourceId": "507f1f77bcf86cd799439011",
+  "title": "City council issues restoration update",
+  "url": "https://example.com/council/update",
+  "content": "The council confirmed that 26 homes were restored.",
+  "publishedDate": "2025-01-10T09:00:00Z"
+}
+```
+
+Returns 201 when saved or 200 when the URL already exists. Both responses include the ingestion `summary`. Returns 400 for invalid input or an inactive or non-Manual source, and 404 for a source that does not exist.
 
 ### Notifications (planned)
 

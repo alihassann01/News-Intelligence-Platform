@@ -82,6 +82,15 @@ describe('News source routes', () => {
       expect(res.body.error).toBe('ValidationError');
     });
 
+    it('requires API sources to have a URL and permits Manual sources without one', async () => {
+      const create = (type) => request(app).post('/api/sources')
+        .set('Authorization', 'Bearer ' + adminToken)
+        .send({ name: type + ' Source', type });
+
+      expect((await create('API')).status).toBe(400);
+      expect((await create('Manual')).status).toBe(201);
+    });
+
     it('rejects an out-of-range credibility score', async () => {
       const res = await request(app)
         .post('/api/sources')
@@ -152,6 +161,24 @@ describe('News source routes', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.source.isActive).toBe(false);
+    });
+
+    it('updates ratings and origin groups without changing the active state', async () => {
+      const created = await request(app).post('/api/sources')
+        .set('Authorization', 'Bearer ' + adminToken)
+        .send({ ...validSource, isActive: false });
+      const sourceUrl = '/api/sources/' + created.body.source.id;
+      const patch = (fields) => request(app).patch(sourceUrl)
+        .set('Authorization', 'Bearer ' + adminToken).send(fields);
+
+      const update = await patch({ credibilityScore: 0, originGroup: '  City newsroom  ' });
+      const reset = await patch({ originGroup: null });
+      const invalid = await patch({ originGroup: 12 });
+
+      expect(update.status).toBe(200);
+      expect(update.body.source).toMatchObject({ credibilityScore: 0, originGroup: 'City newsroom', isActive: false });
+      expect(reset.body.source.originGroup).toBeNull();
+      expect(invalid.status).toBe(400);
     });
 
     it('returns 404 for unknown source', async () => {

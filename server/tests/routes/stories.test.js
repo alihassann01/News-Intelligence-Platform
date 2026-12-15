@@ -1,4 +1,5 @@
 const request = require('supertest');
+const feedTransport = require('../../src/services/feedTransport');
 const { connect, disconnect, clear } = require('../db');
 const app = require('../../src/app');
 const Story = require('../../src/models/Story');
@@ -140,6 +141,52 @@ describe('Story routes', () => {
   });
 
   describe('POST /api/sources/:id/ingest', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('processes an RSS fixture through the source adapter and skips it on repeat', async () => {
+      const fixture = [
+        '<rss version="2.0"><channel><title>Test Feed</title><item>',
+        '<title>Riverside officials confirm 25 evacuations</title>',
+        '<link>https://example.com/articles/riverside-update</link>',
+        '<description>Riverside officials confirmed 25 evacuations.</description>',
+        '<pubDate>Tue, 15 Dec 2026 09:45:00 GMT</pubDate>',
+        '</item></channel></rss>'
+      ].join('');
+      const fetchFeed = jest.spyOn(feedTransport, 'fetchRemoteFeed').mockResolvedValue(fixture);
+
+      const ingest = () => request(app)
+        .post('/api/sources/' + sourceId + '/ingest')
+        .set('Authorization', 'Bearer ' + adminToken);
+
+      const first = await ingest();
+      const repeat = await ingest();
+
+      expect(first.status).toBe(200);
+      expect(first.body.summary).toMatchObject({ saved: 1, skipped: 0, errors: 0 });
+      expect(repeat.status).toBe(200);
+      expect(repeat.body.summary).toMatchObject({ saved: 0, skipped: 1, errors: 0 });
+      expect(fetchFeed).toHaveBeenCalledWith('https://example.com/rss', expect.stringContaining('application/rss+xml'));
+
+      const articles = await Article.find({ url: 'https://example.com/articles/riverside-update' });
+      expect(articles).toHaveLength(1);
+      expect(articles[0].content).toContain('25 evacuations');
+      expect(articles[0].publishedDate.toISOString()).toBe('2026-12-15T09:45:00.000Z');
+      expect(await Story.exists({ _id: articles[0].story, articles: articles[0]._id })).not.toBeNull();
+    });
+
+    it('rejects pulling a Manual source before fetching', async () => {
+      await NewsSource.findByIdAndUpdate(sourceId, { type: 'Manual' });
+      const fetchFeed = jest.spyOn(feedTransport, 'fetchRemoteFeed');
+
+      const res = await request(app)
+        .post('/api/sources/' + sourceId + '/ingest')
+        .set('Authorization', 'Bearer ' + adminToken);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('ValidationError');
+      expect(fetchFeed).not.toHaveBeenCalled();
+    });
+
     it('requires Admin authentication', async () => {
       const res = await request(app).post(`/api/sources/${sourceId}/ingest`);
       expect(res.status).toBe(401);
