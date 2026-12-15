@@ -9,7 +9,14 @@ const claimRoutes = require('./routes/claimRoutes');
 const app = express();
 
 // Middleware
-app.use(cors());
+const localOrigins = [
+  'http://localhost:5173', 'http://127.0.0.1:5173',
+  'http://localhost:5174', 'http://127.0.0.1:5174'
+];
+const allowedOrigins = process.env.CORS_ORIGINS === undefined
+  ? (process.env.NODE_ENV === 'production' ? [] : localOrigins)
+  : process.env.CORS_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean);
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
 
 // Health check endpoint
@@ -26,7 +33,10 @@ app.use('/api/sources', sourceRoutes);
 app.use('/api/stories', storyRoutes);
 app.use('/api/claims', claimRoutes);
 
-// Error handling middleware (must be last)
+// Unmatched routes use the same JSON error format.
+app.use((req, res) => {
+  res.status(404).json({ error: 'NotFoundError', message: 'Endpoint not found' });
+});
 app.use(errorHandler);
 
 module.exports = app;

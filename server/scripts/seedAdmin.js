@@ -1,32 +1,40 @@
-/**
- * Usage: node scripts/seedAdmin.js
- * Creates the first Admin account from env vars (or defaults).
- * Safe to run multiple times — skips if the email already exists.
- */
 require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const mongoose = require('mongoose');
 const User = require('../src/models/User');
 
-const NAME = process.env.SEED_ADMIN_NAME || 'Admin';
-const EMAIL = process.env.SEED_ADMIN_EMAIL || 'admin@news-platform.local';
-const PASSWORD = process.env.SEED_ADMIN_PASSWORD || 'ChangeMe123!';
+async function seedAdmin() {
+  const required = ['MONGODB_URI', 'SEED_ADMIN_NAME', 'SEED_ADMIN_EMAIL', 'SEED_ADMIN_PASSWORD'];
+  const missing = required.filter((key) => !process.env[key]?.trim());
+  if (missing.length > 0) {
+    console.error('Admin seed requires these environment variables:', missing.join(', '));
+    process.exitCode = 1;
+    return;
+  }
 
-(async () => {
+  const name = process.env.SEED_ADMIN_NAME.trim();
+  const email = process.env.SEED_ADMIN_EMAIL.trim().toLowerCase();
+  const password = process.env.SEED_ADMIN_PASSWORD;
+
   try {
     await mongoose.connect(process.env.MONGODB_URI);
-
-    const existing = await User.findOne({ email: EMAIL });
-    if (existing) {
-      console.log(`Admin already exists: ${EMAIL}`);
-      process.exit(0);
+    const existing = await User.findOne({ email });
+    if (existing?.role === 'Admin') {
+      console.log('Admin account already exists.');
+      return;
     }
-
-    await User.create({ name: NAME, email: EMAIL, password: PASSWORD, role: 'Admin' });
-    console.log(`Admin created: ${EMAIL}  (password: ${PASSWORD})`);
-    console.log('Change this password immediately after first login.');
-    process.exit(0);
-  } catch (err) {
-    console.error('Seed failed:', err.message);
-    process.exit(1);
+    if (existing) {
+      console.error('Admin seed email is already used by a non-Admin account.');
+      process.exitCode = 1;
+      return;
+    }
+    await User.create({ name, email, password, role: 'Admin' });
+    console.log('Admin account created.');
+  } finally {
+    await mongoose.disconnect();
   }
-})();
+}
+
+seedAdmin().catch(() => {
+  console.error('Admin seed failed. Check the database connection and account settings.');
+  process.exitCode = 1;
+});

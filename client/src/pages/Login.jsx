@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Navigation from '../components/Navigation';
 import { login } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
+import { getAuthReturn } from '../context/authReturn';
 
 function Login() {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const { saveAuth } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -20,7 +22,7 @@ function Login() {
     try {
       const res = await login(email, password);
       saveAuth(res.data.token, res.data.user);
-      navigate('/');
+      navigate(getAuthReturn(state), { replace: true });
     } catch (err) {
       const msg = err.response?.data?.message || 'Login failed. Please try again.';
       setError(msg);
@@ -35,6 +37,8 @@ function Login() {
       <div className="container mx-auto p-8">
         <div className="max-w-md mx-auto">
           <h1 className="text-3xl font-bold mb-6">Login</h1>
+
+          {state?.expired && <p className="mb-4" role="status">Your session expired. Sign in again to continue.</p>}
 
           {error && (
             <div className="mb-4 p-3 bg-red-100 text-red-700 border border-red-300 rounded">
@@ -77,8 +81,8 @@ function Login() {
               {loading ? 'Logging in…' : 'Login'}
             </button>
             <p className="mt-4 text-center">
-              Don't have an account?{' '}
-              <Link to="/signup" className="text-blue-600 hover:underline">
+              Don&apos;t have an account?{' '}
+              <Link to="/signup" state={state} className="text-blue-600 hover:underline">
                 Sign up
               </Link>
             </p>

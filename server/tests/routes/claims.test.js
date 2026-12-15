@@ -56,8 +56,14 @@ describe('Claims routes', () => {
   beforeEach(async () => { await clear(); await setup(); });
 
   describe('GET /api/stories/:id/claims', () => {
-    it('returns claims for a story (public)', async () => {
-      const res = await request(app).get(`/api/stories/${storyId}/claims`);
+    it('requires authentication to read story claims', async () => {
+      const res = await request(app).get('/api/stories/' + storyId + '/claims');
+      expect(res.status).toBe(401);
+    });
+
+    it('returns claims for a signed-in Reader', async () => {
+      const res = await request(app).get(`/api/stories/${storyId}/claims`)
+        .set('Authorization', 'Bearer ' + readerToken);
 
       expect(res.status).toBe(200);
       expect(res.body.claims).toHaveLength(1);
@@ -66,7 +72,8 @@ describe('Claims routes', () => {
     });
 
     it('returns 404 for unknown story', async () => {
-      const res = await request(app).get('/api/stories/000000000000000000000000/claims');
+      const res = await request(app).get('/api/stories/000000000000000000000000/claims')
+        .set('Authorization', 'Bearer ' + readerToken);
 
       expect(res.status).toBe(404);
       expect(res.body.error).toBe('NotFoundError');
@@ -74,7 +81,8 @@ describe('Claims routes', () => {
 
     it('returns empty array when story has no claims', async () => {
       const empty = await Story.create({ title: 'Empty Story', firstSeenAt: new Date() });
-      const res = await request(app).get(`/api/stories/${empty._id}/claims`);
+      const res = await request(app).get(`/api/stories/${empty._id}/claims`)
+        .set('Authorization', 'Bearer ' + readerToken);
 
       expect(res.status).toBe(200);
       expect(res.body.claims).toHaveLength(0);
@@ -154,14 +162,15 @@ describe('Claims routes', () => {
       expect(res.body.claim.verdictBy).toBeDefined();
     });
 
-    it('lets an Admin set a verdict', async () => {
+    it('blocks an Admin from setting a verdict', async () => {
       const res = await request(app)
         .post(`/api/claims/${claimId}/verdict`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ verdict: 'False' });
 
-      expect(res.status).toBe(200);
-      expect(res.body.claim.verdict).toBe('False');
+      expect(res.status).toBe(403);
+      expect(res.body.error).toBe('ForbiddenError');
+      expect((await Claim.findById(claimId)).verdict).toBeUndefined();
     });
 
     it('blocks a Reader from setting a verdict', async () => {

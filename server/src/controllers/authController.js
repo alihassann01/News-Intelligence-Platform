@@ -1,27 +1,31 @@
 const User = require('../models/User');
+const { readBody } = require('../middleware/validateRequest');
 const generateToken = require('../utils/generateToken');
 const { ValidationError, UnauthorizedError, NotFoundError, ForbiddenError } = require('../utils/errors');
-
-// Roles that can be self-selected at signup. Admin accounts can only be
-// created or granted by an existing Admin.
-const SELF_SIGNUP_ROLES = ['Reader', 'Fact-Checker'];
 
 // POST /api/auth/signup
 exports.signup = async (req, res, next) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password, role } = readBody(req);
 
-    if (!name || !email || !password) {
-      throw new ValidationError('Name, email and password are required');
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 100) {
+      throw new ValidationError('Name must contain 1 to 100 characters');
+    }
+    if (typeof email !== 'string' || email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      throw new ValidationError('Enter a valid email address');
+    }
+    if (typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72 ||
+        !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
+      throw new ValidationError('Use 8 or more characters with uppercase, lowercase and a number, up to 72 bytes');
     }
 
-    if (role && !SELF_SIGNUP_ROLES.includes(role)) {
-      throw new ForbiddenError(
-        `Role '${role}' cannot be self-assigned. Allowed roles: ${SELF_SIGNUP_ROLES.join(', ')}`
-      );
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (role !== undefined && role !== 'Reader') {
+      throw new ForbiddenError('Public signup only creates Reader accounts');
     }
 
-    const existing = await User.findOne({ email });
+    const existing = await User.findOne({ email: normalizedEmail });
     if (existing) {
       return res.status(409).json({
         error: 'DuplicateKeyError',
@@ -30,10 +34,10 @@ exports.signup = async (req, res, next) => {
     }
 
     const user = await User.create({
-      name,
-      email,
+      name: name.trim(),
+      email: normalizedEmail,
       password,
-      role: role || 'Reader'
+      role: 'Reader'
     });
 
     const token = generateToken(user._id, user.role);
@@ -50,14 +54,15 @@ exports.signup = async (req, res, next) => {
 // POST /api/auth/login
 exports.login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = readBody(req);
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || !email.trim() || email.trim().length > 254 ||
+        typeof password !== 'string' || !password) {
       throw new ValidationError('Email and password are required');
     }
 
     // password is select: false, so request it explicitly
-    const user = await User.findOne({ email }).select('+password');
+    const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
 
     if (!user) {
       throw new UnauthorizedError('Invalid email or password');
@@ -97,7 +102,7 @@ exports.getMe = async (req, res, next) => {
 // PUT /api/auth/users/:id/role  (Admin only)
 exports.updateRole = async (req, res, next) => {
   try {
-    const { role } = req.body;
+    const { role } = readBody(req);
     const { id } = req.params;
 
     if (!role || !['Reader', 'Fact-Checker', 'Admin'].includes(role)) {

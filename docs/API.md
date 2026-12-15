@@ -11,6 +11,8 @@ http://localhost:5000/api
 
 ## Authentication (Week 2)
 
+New tokens expire after two hours by default. Set JWT_EXPIRES_IN to override the default. Existing tokens retain the expiration issued with them. Login and signup share a per-IP limit of 20 requests in 15 minutes per server instance. A limited request returns 429 with Retry-After.
+
 All authenticated endpoints require a JWT token in the Authorization header:
 ```
 Authorization: Bearer <token>
@@ -42,15 +44,14 @@ Response (200):
 
 **POST /auth/signup**
 
-Register a new user account.
+Register a new Reader account. An Admin can grant the Fact-Checker role after signup. If the request specifies any role other than Reader, the API returns 403.
 
 Request Body:
 ```json
 {
   "name": "Ali Hassan",
   "email": "ali@example.com",
-  "password": "password123",
-  "role": "Reader"
+  "password": "Password123"
 }
 ```
 
@@ -141,7 +142,7 @@ Response (200):
 }
 ```
 
-**Notes on roles at signup:** Only `Reader` and `Fact-Checker` can be self-selected at signup (requesting `Admin` returns 403). Admin accounts are granted by an existing Admin via this endpoint.
+Public signup creates a Reader. An existing Admin uses this endpoint to assign Fact-Checker or Admin roles and cannot change their own role.
 
 ---
 
@@ -151,12 +152,12 @@ Response (200):
 
 **GET /stories**
 
-Retrieve list of stories with pagination.
+Retrieve a paginated list of stories. A valid Bearer token is required.
 
 Query Parameters:
 - `page` (optional): Page number (default: 1)
 - `limit` (optional): Items per page (default: 20)
-- `search` (optional): Search by title
+- `search` (optional): Literal title search, up to 100 characters
 
 Response (200):
 ```json
@@ -182,7 +183,7 @@ Response (200):
 
 **GET /stories/:id**
 
-Retrieve detailed story with articles.
+Retrieve a story with its articles. A valid Bearer token is required.
 
 Response (200):
 ```json
@@ -216,7 +217,7 @@ Response (200):
 
 **GET /stories/:id/claims**
 
-Retrieve all claims for a story. Public endpoint, no authentication required.
+Retrieve all claims for a story. A valid Bearer token is required.
 
 Response (200):
 ```json
@@ -240,7 +241,7 @@ Response (200):
 
 **POST /claims/:id/flag**
 
-Flag a claim as disputed. Max 5 flags per user per day.
+Flag a claim as disputed with a reason of 1 to 500 trimmed characters. The current quota is five flags per user on each claim per server-local calendar day. The user-wide UTC quota and duplicate flag prevention are tracked in the bug log.
 
 Authentication: Required
 
@@ -271,9 +272,9 @@ Error (429):
 
 **POST /claims/:id/verdict**
 
-Assign a verdict to a claim. Fact-Checker or Admin only.
+Assign a verdict to a claim. Fact-Checker only.
 
-Authentication: Required (Fact-Checker or Admin role)
+Authentication: Required (Fact-Checker role)
 
 Request Body:
 ```json
@@ -407,7 +408,9 @@ Response (200):
 
 ---
 
-### Notifications (Week 5)
+### Notifications (planned)
+
+The example below describes the intended response. The route is pending.
 
 #### Get User Notifications
 
@@ -456,6 +459,8 @@ All errors follow consistent format:
 - `403 Forbidden` - Insufficient permissions
 - `404 Not Found` - Resource not found
 - `409 Conflict` - Duplicate resource
+- `413 Payload Too Large` - JSON body exceeds the configured limit
+- `415 Unsupported Media Type` - Unsupported request encoding or character set
 - `429 Too Many Requests` - Rate limit exceeded
 - `500 Internal Server Error` - Unexpected server error
 - `502 Bad Gateway` - External service error
@@ -464,5 +469,5 @@ All errors follow consistent format:
 
 ## Rate Limiting
 
-- Flag claims: 5 per day per user
-- General API requests: 100 per minute per IP (Week 6)
+- Login and signup share a limit of 20 requests per IP per 15 minutes per server instance. A limited request returns 429 with `Retry-After`.
+- Claim flagging currently limits submissions on the same claim to five per user per server-local calendar day. See [Bug #15](../BUG_LOG.md#bug-15-flag-limit-is-per-claim-instead-of-per-user).

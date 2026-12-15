@@ -1,4 +1,5 @@
 const NewsSource = require('../models/NewsSource');
+const { readBody } = require('../middleware/validateRequest');
 const { ValidationError, NotFoundError } = require('../utils/errors');
 
 // GET /api/sources  (Admin only)
@@ -24,21 +25,28 @@ exports.getSources = async (req, res, next) => {
 // POST /api/sources  (Admin only)
 exports.createSource = async (req, res, next) => {
   try {
-    const { name, type, url, credibilityScore } = req.body;
+    const { name, type, url, credibilityScore } = readBody(req);
 
-    if (!name || !type) {
-      throw new ValidationError('Name and type are required');
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 100 || !['RSS', 'API', 'Manual'].includes(type)) {
+      throw new ValidationError('Enter a name of 1 to 100 characters and a type of RSS, API or Manual');
     }
 
     if (type === 'RSS' && !url) {
       throw new ValidationError('URL is required for RSS sources');
     }
 
-    if (credibilityScore !== undefined && (credibilityScore < 0 || credibilityScore > 1)) {
+    if (url !== undefined) {
+      const parsed = typeof url === 'string' && url.length <= 2048 && URL.canParse(url) ? new URL(url) : null;
+      if (!parsed || !['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+        throw new ValidationError('Enter an HTTP or HTTPS URL without credentials');
+      }
+    }
+
+    if (credibilityScore !== undefined && (!Number.isFinite(credibilityScore) || credibilityScore < 0 || credibilityScore > 1)) {
       throw new ValidationError('Credibility score must be between 0 and 1');
     }
 
-    const existing = await NewsSource.findOne({ name });
+    const existing = await NewsSource.findOne({ name: name.trim() });
     if (existing) {
       return res.status(409).json({
         error: 'DuplicateKeyError',
@@ -47,7 +55,7 @@ exports.createSource = async (req, res, next) => {
     }
 
     const source = await NewsSource.create({
-      name,
+      name: name.trim(),
       type,
       url,
       credibilityScore
@@ -71,7 +79,7 @@ exports.createSource = async (req, res, next) => {
 // PATCH /api/sources/:id  (Admin only) - activate/deactivate
 exports.toggleActive = async (req, res, next) => {
   try {
-    const { isActive } = req.body;
+    const { isActive } = readBody(req);
 
     if (typeof isActive !== 'boolean') {
       throw new ValidationError('isActive must be a boolean');

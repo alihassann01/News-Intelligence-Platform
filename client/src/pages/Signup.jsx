@@ -1,17 +1,18 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Navigation from '../components/Navigation';
 import { signup } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
+import { getAuthReturn } from '../context/authReturn';
 
 function Signup() {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const { saveAuth } = useAuth();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('Reader');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -20,9 +21,9 @@ function Signup() {
     setError('');
     setLoading(true);
     try {
-      const res = await signup(name, email, password, role);
+      const res = await signup(name, email, password);
       saveAuth(res.data.token, res.data.user);
-      navigate('/');
+      navigate(getAuthReturn(state), { replace: true });
     } catch (err) {
       const msg = err.response?.data?.message || 'Sign up failed. Please try again.';
       setError(msg);
@@ -73,31 +74,22 @@ function Signup() {
             </div>
             <div className="mb-4">
               <label htmlFor="password" className="block mb-2 font-medium">
-                Password <span className="text-gray-500 font-normal text-sm">(min 6 characters)</span>
+                Password
               </label>
               <input
                 type="password"
                 id="password"
                 required
-                minLength={6}
+                minLength={8}
+                pattern={String.raw`(?=.*[A-Z])(?=.*[a-z])(?=.*\d).{8,}`}
+                aria-describedby="password-requirements"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full border rounded px-3 py-2"
               />
-            </div>
-            <div className="mb-6">
-              <label htmlFor="role" className="block mb-2 font-medium">
-                Role
-              </label>
-              <select
-                id="role"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="w-full border rounded px-3 py-2 bg-white"
-              >
-                <option value="Reader">Reader</option>
-                <option value="Fact-Checker">Fact-Checker</option>
-              </select>
+              <p id="password-requirements" className="mt-1 text-sm text-gray-500">
+                Use at least 8 characters with an uppercase letter, a lowercase letter, and a number.
+              </p>
             </div>
             <button
               type="submit"
@@ -108,7 +100,7 @@ function Signup() {
             </button>
             <p className="mt-4 text-center">
               Already have an account?{' '}
-              <Link to="/login" className="text-blue-600 hover:underline">
+              <Link to="/login" state={state} className="text-blue-600 hover:underline">
                 Login
               </Link>
             </p>

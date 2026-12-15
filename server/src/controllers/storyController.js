@@ -15,13 +15,25 @@ exports.ingestSource = async (req, res, next) => {
 // GET /api/stories
 exports.getStories = async (req, res, next) => {
   try {
-    const page = Math.max(1, parseInt(req.query.page) || 1);
-    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit) || 20));
-    const skip = (page - 1) * limit;
+    const { page: requestedPage = '1', limit: requestedLimit = '20', search = '' } = req.query;
+    if (typeof requestedPage !== 'string' || !/^\d{1,9}$/.test(requestedPage) || Number(requestedPage) < 1) {
+      throw new ValidationError('Page must be a positive integer of at most 9 digits');
+    }
+    if (typeof requestedLimit !== 'string' || !/^\d{1,2}$/.test(requestedLimit) ||
+        Number(requestedLimit) < 1 || Number(requestedLimit) > 50) {
+      throw new ValidationError('Limit must be an integer between 1 and 50');
+    }
+    if (typeof search !== 'string' || search.length > 100) {
+      throw new ValidationError('Search must be a string with at most 100 characters');
+    }
 
+    const page = Number(requestedPage);
+    const limit = Number(requestedLimit);
+    const skip = (page - 1) * limit;
     const filter = {};
-    if (req.query.search) {
-      filter.title = { $regex: req.query.search, $options: 'i' };
+    if (search.trim()) {
+      const escapedSearch = search.trim().replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+      filter.title = { $regex: escapedSearch, $options: 'i' };
     }
 
     const [stories, total] = await Promise.all([
