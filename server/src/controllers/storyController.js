@@ -9,7 +9,7 @@ const { NotFoundError, ValidationError } = require('../utils/errors');
 // POST /api/sources/:id/ingest  (Admin only)
 exports.ingestSource = async (req, res, next) => {
   try {
-    const summary = await ingestSource(req.params.id);
+    const summary = await ingestSource(req.params.id, { requestId: req.requestId });
     res.status(200).json({ message: 'Ingestion complete', summary });
   } catch (err) {
     next(err);

@@ -12,6 +12,12 @@ class UnauthorizedError extends Error {
   }
 }
 
+class InvalidCredentialsError extends UnauthorizedError {
+  constructor() {
+    super('Invalid email or password');
+  }
+}
+
 class ForbiddenError extends Error {
   constructor(message = 'Insufficient permissions') {
     super(message);
@@ -64,6 +70,7 @@ class RateLimitError extends Error {
 module.exports = {
   ValidationError,
   UnauthorizedError,
+  InvalidCredentialsError,
   ForbiddenError,
   NotFoundError,
   DuplicateArticleError,

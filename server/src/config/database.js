@@ -11,28 +11,15 @@ const connectDB = async () => {
 
     // Handle connection events
     mongoose.connection.on('error', (err) => {
-      console.error('MongoDB connection error:', err);
+      console.error('MongoDB connection error', { error: err.name });
     });
 
     mongoose.connection.on('disconnected', () => {
       console.log('MongoDB disconnected');
     });
 
-    // Graceful shutdown
-    process.on('SIGINT', async () => {
-      await mongoose.connection.close();
-      console.log('MongoDB connection closed');
-      process.exit(0);
-    });
-
-    process.on('SIGTERM', async () => {
-      await mongoose.connection.close();
-      console.log('MongoDB connection closed');
-      process.exit(0);
-    });
-
   } catch (error) {
-    console.error('MongoDB connection failed:', error.message);
+    console.error('MongoDB connection failed. Check MONGODB_URI and database availability.', { error: error.name });
     process.exit(1);
   }
 };

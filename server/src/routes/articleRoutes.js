@@ -17,7 +17,7 @@ router.post('/import', authenticate, canImport, async (req, res) => {
   const { sourceId, ...article } = readBody(req);
   if (!mongoose.isObjectIdOrHexString(sourceId)) throw new ValidationError('Invalid source ID');
 
-  const summary = await importArticle(sourceId, article);
+  const summary = await importArticle(sourceId, article, { requestId: req.requestId });
   res.status(summary.saved ? 201 : 200).json({ summary });
 });
 

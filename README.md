@@ -77,8 +77,10 @@ The two-hour default does not shorten tokens issued earlier. If you need to inva
 | PUT | `/api/auth/users/:id/role` | Admin | Promote user role |
 | GET | `/api/sources` | Admin | List news sources |
 | POST | `/api/sources` | Admin | Add news source |
-| PATCH | `/api/sources/:id` | Admin | Toggle source active state |
-| POST | `/api/sources/:id/ingest` | Admin | Ingest articles from source |
+| PATCH | `/api/sources/:id` | Admin | Edit source metadata or active state |
+| POST | `/api/sources/:id/ingest` | Admin | Ingest articles from a pull source |
+| GET | `/api/ingestion-runs` | Admin | View persistent ingestion run history |
+| GET | `/api/security-events` | Admin | View sanitized sign-in and access events |
 | GET | `/api/stories` | Bearer | List stories (paginated, searchable) |
 | GET | `/api/stories/:id` | Bearer | Story detail with articles |
 | GET | `/api/stories/:id/claims` | Bearer | Claims for a story |
@@ -92,7 +94,13 @@ See [API documentation](docs/API.md) for request and response details.
 - Open `/stories` to browse by activity, filter by topic, or view linked article versions.
 - Admins can open `/admin/sources` to create sources, edit credibility ratings and origin groups, and check the result of a manual ingestion run.
 - Admins and Fact-Checkers can open `/articles/import` to submit an article using an active Manual source. An Admin creates and activates Manual sources in the source manager.
-- Scheduled ingestion and persistent run history remain part of I5.
+- In `/admin/sources`, select Ingestion runs or Security events under Operations history. Use Refresh history to see new scheduled outcomes.
+
+### Scheduled ingestion
+
+The API schedules active RSS and JSON sources after the configured interval and waits for each cycle to finish before scheduling the next. The default interval is 15 minutes. Set `INGESTION_INTERVAL_MS=1000` in a disposable test setup to use a one-second interval. Set `INGESTION_SCHEDULER_ENABLED=false` to disable automatic pulls while keeping manual controls available. Manual sources are always handled through article import.
+
+Run history stores per-article counts, status, and sanitized failure codes. Admins can use the request ID in a history entry to correlate it with a request. Ingestion still requires a MongoDB replica set or sharded cluster. In a multi-instance deployment, enable the scheduler on one instance to avoid redundant polling.
 
 ## M1 status and verification
 
@@ -104,4 +112,4 @@ M1 was merged into main in PR #11. Public signup creates a Reader; an Admin can 
 | Frontend build from `client/` | `npm.cmd run build` | Passed |
 | Frontend lint from `client/` | `npm.cmd run lint` | 9 existing errors and 1 existing warning |
 
-Browser checks with simulated API responses also passed for sign-in errors, protected story links, role restrictions, session expiry, and logout. See the [progress log](PROGRESS_LOG.md) for verification history and the [bug log](BUG_LOG.md) for open issues. M2 starts after M1 merges.
+Browser checks with simulated API responses also passed for sign-in errors, protected story links, role restrictions, session expiry, and logout. See the [progress log](PROGRESS_LOG.md) for verification history and the [bug log](BUG_LOG.md) for open issues. M2 is the next milestone in the [implementation plan](project-design/06-Implementation-Plan.md).

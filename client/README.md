@@ -53,7 +53,7 @@ On Windows PowerShell, use `npm.cmd` if the execution policy blocks `npm.ps1`. O
 | `/stories` | Signed in | Lists stories by recent activity with search, topic filters, and pagination |
 | `/stories/:id` | Signed in | Shows reports and linked source revisions in order |
 | `/fact-check` | Fact-Checker | Protected dashboard placeholder in this checkout |
-| `/admin/sources` | Admin | Configures sources and shows the outcome of manual ingestion runs |
+| `/admin/sources` | Admin | Configures sources and shows persistent ingestion runs and security events |
 | `/articles/import` | Admin or Fact-Checker | Imports an article through an active Manual source |
 
 ## Project Structure
@@ -96,4 +96,4 @@ The Fact-Check link is visible to Fact-Checkers. The same role check also applie
 
 - The production build passed.
 - Browser checks with simulated API responses covered sign-in errors, return to a protected story link, Fact-Checker navigation and route access, session expiry, and logout.
-- Frontend lint still reports nine existing errors and one warning in `StoryCard.jsx` and `AuthContext.jsx`.
+- The M1 lint run reported nine errors and one warning. During M2, StoryCard fixes reduced this to one existing error and one warning in `AuthContext.jsx`.

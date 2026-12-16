@@ -2,6 +2,8 @@ const request = require('supertest');
 const { connect, disconnect, clear } = require('../db');
 const app = require('../../src/app');
 const NewsSource = require('../../src/models/NewsSource');
+const IngestionRun = require('../../src/models/IngestionRun');
+const { runScheduledIngestion } = require('../../src/services/ingestionScheduler');
 const Article = require('../../src/models/Article');
 const ArticleVersion = require('../../src/models/ArticleVersion');
 const Claim = require('../../src/models/Claim');
@@ -350,5 +352,100 @@ describe('Story clustering and timeline', () => {
     expect(entries[2].previousEntryId).toBe(entries[1].id);
     expect(entries[2].source.name).toBe(manualSource.name);
     expect(entries.map(({ occurredAt }) => occurredAt)).toEqual(entries.map(({ occurredAt }) => occurredAt).sort());
+  });
+});
+
+describe('Operations history', () => {
+  const listRuns = () => request(app).get('/api/ingestion-runs')
+    .set('Authorization', 'Bearer ' + adminToken);
+
+  it('records scheduled successes, partial runs and unavailable feeds without stopping the cycle', async () => {
+    await NewsSource.create({
+      _id: '000000000000000000000001',
+      name: 'Unavailable source', type: 'RSS', url: 'https://example.test/unavailable.xml'
+    });
+    await NewsSource.create({ name: 'City RSS', type: 'RSS', url: 'https://example.test/city.xml' });
+    await NewsSource.create({
+      name: 'Disabled source', type: 'API', url: 'https://example.test/disabled.json', isActive: false
+    });
+    const fetchFeed = jest.spyOn(feedTransport, 'fetchRemoteFeed').mockImplementation(async (url) => {
+      if (url.endsWith('unavailable.xml')) throw new Error('SENSITIVE UPSTREAM DETAIL');
+      if (url.endsWith('city.xml')) {
+        return '<rss version="2.0"><channel><title>City</title><item><title>Harbor storm report</title><link>https://example.test/harbor</link></item></channel></rss>';
+      }
+      return JSON.stringify({ articles: [{ ...article, url: '' }, article] });
+    });
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    await runScheduledIngestion();
+    expect(fetchFeed.mock.calls.map(([url]) => url)).toEqual([
+      'https://example.test/unavailable.xml', apiSource.url, 'https://example.test/city.xml'
+    ]);
+
+    const response = await listRuns();
+    expect(response.status).toBe(200);
+    const statuses = Object.fromEntries(response.body.runs.map(({ sourceName, status }) => [sourceName, status]));
+    expect(statuses).toEqual({ 'Unavailable source': 'failed', 'City API': 'partial', 'City RSS': 'completed' });
+    expect(response.body.runs.find(({ sourceName }) => sourceName === 'City API').summary)
+      .toMatchObject({ saved: 1, errors: 1 });
+    expect(response.body.runs.every(({ trigger, requestId }) => trigger === 'scheduled' && requestId)).toBe(true);
+    expect(JSON.stringify(response.body)).not.toMatch(/SENSITIVE UPSTREAM DETAIL|leaseToken|unavailable[.]xml/);
+  });
+
+  it('preserves counters for an interrupted run and exposes an active run before completion', async () => {
+    const prior = await IngestionRun.create({
+      source: apiSource.id, sourceName: apiSource.name, trigger: 'scheduled', requestId: 'fixture-previous',
+      leaseToken: 'old-worker', summary: { saved: 2 }
+    });
+    const interrupted = (await listRuns()).body.runs[0];
+    expect(interrupted).toMatchObject({ status: 'interrupted', summary: { saved: 2 } });
+
+    let releaseFeed;
+    let signalStarted;
+    const started = new Promise((resolve) => { signalStarted = resolve; });
+    const feed = new Promise((resolve) => { releaseFeed = resolve; });
+    jest.spyOn(feedTransport, 'fetchRemoteFeed').mockImplementation(() => {
+      signalStarted();
+      return feed;
+    });
+    const pulling = pullFeed().then((res) => res);
+    try {
+      await started;
+      const { runs } = (await listRuns()).body;
+      expect(runs.find(({ trigger }) => trigger === 'admin')).toMatchObject({ status: 'running' });
+      expect((await IngestionRun.findById(prior.id)).status).toBe('interrupted');
+    } finally {
+      releaseFeed(JSON.stringify({ articles: [article] }));
+      expect((await pulling).status).toBe(200);
+    }
+    const { runs } = (await listRuns()).body;
+    expect(runs.find(({ trigger }) => trigger === 'admin')).toMatchObject({ status: 'completed', summary: { saved: 1 } });
+  });
+
+  it('limits history to Admins and correlates sanitized security and run events with request IDs', async () => {
+    const denied = await request(app).get('/api/ingestion-runs')
+      .set('Authorization', 'Bearer ' + factCheckerToken);
+    expect(denied.status).toBe(403);
+
+    const login = await request(app).post('/api/auth/login')
+      .send({ email: 'admin@t.com', password: 'private-test-password' });
+    expect(login.status).toBe(401);
+
+    const security = await request(app).get('/api/security-events').set('Authorization', 'Bearer ' + adminToken);
+    expect(security.status).toBe(200);
+    expect(security.body.events).toEqual(expect.arrayContaining([
+      expect.objectContaining({ requestId: denied.headers['x-request-id'], type: 'access-denied' }),
+      expect.objectContaining({ requestId: login.headers['x-request-id'], type: 'failed-login' })
+    ]));
+    expect(JSON.stringify(security.body)).not.toMatch(/private-test-password|admin@t.com/);
+    expect((await request(app).get('/api/security-events')).status).toBe(401);
+
+    const submitted = await submitManual(factCheckerToken);
+    expect(submitted.status).toBe(201);
+    const { runs } = (await listRuns()).body;
+    expect(runs[0]).toMatchObject({
+      status: 'completed', trigger: 'manual-import', requestId: submitted.headers['x-request-id']
+    });
+    expect((await request(app).get('/api/ingestion-runs?page=0').set('Authorization', 'Bearer ' + adminToken)).status).toBe(400);
   });
 });

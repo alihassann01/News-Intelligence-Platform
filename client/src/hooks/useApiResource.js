@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export function useApiResource(load) {
+export function useApiResource(load, refreshKey) {
   const [state, setState] = useState({ data: null, error: null, loading: true });
   const [attempt, setAttempt] = useState(0);
 
@@ -20,7 +20,7 @@ export function useApiResource(load) {
     );
 
     return () => controller.abort();
-  }, [load, attempt]);
+  }, [load, attempt, refreshKey]);
 
   return { ...state, reload: () => setAttempt((count) => count + 1) };
 }

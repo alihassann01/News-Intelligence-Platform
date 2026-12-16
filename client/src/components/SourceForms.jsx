@@ -111,7 +111,7 @@ export function CreateSourceForm({ onCreated }) {
 
 CreateSourceForm.propTypes = { onCreated: PropTypes.func.isRequired };
 
-export function SourceCard({ source, onUpdated }) {
+export function SourceCard({ source, onUpdated, onIngestionFinished }) {
   const [busy, setBusy] = useState('');
   const [saved, setSaved] = useState('');
   const [run, setRun] = useState(null);
@@ -156,6 +156,7 @@ export function SourceCard({ source, onUpdated }) {
       setError(apiMessage(err, 'Could not ingest this source.'));
     } finally {
       setBusy('');
+      onIngestionFinished();
     }
   };
 
@@ -198,4 +199,5 @@ export function SourceCard({ source, onUpdated }) {
 SourceCard.propTypes = {
   source: sourceShape.isRequired,
   onUpdated: PropTypes.func.isRequired,
+  onIngestionFinished: PropTypes.func.isRequired,
 };

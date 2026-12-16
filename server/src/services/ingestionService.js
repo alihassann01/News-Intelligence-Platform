@@ -4,6 +4,8 @@ const ArticleVersion = require('../models/ArticleVersion');
 const Claim = require('../models/Claim');
 const Story = require('../models/Story');
 const NewsSource = require('../models/NewsSource');
+const IngestionRun = require('../models/IngestionRun');
+const { withIngestionRun, recordArticleResult } = require('./ingestionRuns');
 const { getSourceAdapter } = require('./sourceAdapters');
 const normalizeArticle = require('./articleInput');
 const { prepareStoryAssignment } = require('./storyGrouper');
@@ -25,47 +27,44 @@ async function prepareStorage() {
     throw new ServiceUnavailableError('Article ingestion requires a MongoDB replica set or sharded cluster');
   }
   // Ensure collections and uniqueness indexes exist before the first transaction.
-  await Promise.all([Article.init(), ArticleVersion.init(), Claim.init(), Story.init(), prepareStoryAssignment()]);
+  await Promise.all([Article.init(), ArticleVersion.init(), Claim.init(), Story.init(), IngestionRun.init(), prepareStoryAssignment()]);
 }
 
-async function saveArticle(source, token, input) {
+async function saveArticle(source, token, input, runId) {
   try {
     return await mongoose.connection.transaction(async (session) => {
       await renewSourceLease(source._id, token, session);
-      return persistArticle(source, input, session);
+      const claimsExtracted = await persistArticle(source, input, session);
+      await recordArticleResult(runId, claimsExtracted === null ? { skipped: 1 } : { saved: 1, claimsExtracted }, session);
     });
   } catch (err) {
     // Concurrent sources can encounter the same canonical URL. The first source owns it.
     if (err.code === 11000 && (err.keyPattern?.url || err.keyPattern?.canonicalUrl)) {
       const winner = await findArticle(input.url);
-      if (winner && !winner.source.equals(source._id)) return null;
+      if (winner && !winner.source.equals(source._id)) {
+        await recordArticleResult(runId, { skipped: 1 });
+        return;
+      }
     }
     throw err;
   }
 }
 
-async function processArticles(source, token, items, { stopOnError = false } = {}) {
-  const summary = { saved: 0, skipped: 0, errors: 0, claimsExtracted: 0 };
+async function processArticles(source, token, items, runId, { stopOnError = false } = {}) {
   for (const item of items) {
     try {
       const input = normalizeArticle(item, { allowEmptyContent: source.type === 'RSS' });
-      const claimsExtracted = await saveArticle(source, token, input);
-      if (claimsExtracted === null) {
-        summary.skipped++;
-      } else {
-        summary.saved++;
-        summary.claimsExtracted += claimsExtracted;
-      }
+      await saveArticle(source, token, input, runId);
     } catch (err) {
-      if (stopOnError || err instanceof ConflictError) throw err;
-      console.error('Could not process a feed article', { sourceId: source.id, error: err.name });
-      summary.errors++;
+      if (err instanceof ConflictError) throw err;
+      await recordArticleResult(runId, { errors: 1 });
+      if (stopOnError) throw err;
+      console.error('Could not process a feed article', { sourceId: source.id, runId: String(runId), error: err.name });
     }
   }
-  return summary;
 }
 
-const ingestSource = async (sourceId) => {
+const ingestSource = async (sourceId, { trigger = 'admin', requestId } = {}) => {
   const source = await getSource(sourceId);
   if (!source.isActive) throw new ExternalServiceError('Source is inactive');
   const adapter = getSourceAdapter(source.type);
@@ -73,18 +72,20 @@ const ingestSource = async (sourceId) => {
   if (!source.url) throw new ExternalServiceError('Source has no URL to fetch');
 
   await prepareStorage();
-  return withSourceLease(source._id, async (token) => {
-    let items;
-    try {
-      items = await adapter.fetchArticles(source);
-    } catch {
-      throw new ExternalServiceError('Failed to load feed');
-    }
-    return processArticles(source, token, items);
-  });
+  return withSourceLease(source._id, (token) =>
+    withIngestionRun(source, token, { trigger, requestId }, async (runId) => {
+      let items;
+      try {
+        items = await adapter.fetchArticles(source);
+      } catch {
+        throw new ExternalServiceError('Failed to load feed');
+      }
+      await processArticles(source, token, items, runId);
+    })
+  );
 };
 
-const importArticle = async (sourceId, input) => {
+const importArticle = async (sourceId, input, { requestId } = {}) => {
   const source = await getSource(sourceId);
   if (!source.isActive || source.type !== 'Manual') {
     throw new ValidationError('Article import requires an active Manual source');
@@ -93,7 +94,11 @@ const importArticle = async (sourceId, input) => {
   const adapter = getSourceAdapter(source.type);
   const items = await adapter.fetchArticles(source, input);
   await prepareStorage();
-  return withSourceLease(source._id, (token) => processArticles(source, token, items, { stopOnError: true }));
+  return withSourceLease(source._id, (token) =>
+    withIngestionRun(source, token, { trigger: 'manual-import', requestId }, (runId) =>
+      processArticles(source, token, items, runId, { stopOnError: true })
+    )
+  );
 };
 
 module.exports = { ingestSource, importArticle };

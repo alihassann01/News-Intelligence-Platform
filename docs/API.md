@@ -13,6 +13,8 @@ http://localhost:5000/api
 
 New tokens expire after two hours by default. Set JWT_EXPIRES_IN to override the default. Existing tokens retain the expiration issued with them. Login and signup share a per-IP limit of 20 requests in 15 minutes per server instance. A limited request returns 429 with Retry-After.
 
+Responses include a server-generated `X-Request-ID` header. Ingestion runs triggered by a request, failed sign-ins, and denied access use the same request ID in the Admin history.
+
 All authenticated endpoints require a JWT token in the Authorization header:
 ```
 Authorization: Bearer <token>
@@ -474,6 +476,18 @@ Authentication: Required (Admin or Fact-Checker role). Supply an existing active
 ```
 
 Returns 201 when a new article or revision is saved or a legacy article is repaired. Returns 200 when the current or a previously stored version is unchanged. Both responses include the ingestion `summary`. Returns 400 for invalid input or an inactive or non-Manual source, and 404 for a source that does not exist.
+
+### Operations History
+
+**GET /ingestion-runs?page=1**
+
+Authentication: Required (Admin role). Returns `runs` and `pagination` (20 results per page, newest first). Run entries include `id`, `sourceName`, `trigger`, `requestId`, `startedAt`, `finishedAt` when available, and `summary` with the saved, skipped, error, and claim counts. A run can be `running`, `completed`, `partial`, `failed`, or `interrupted`. Failures include a sanitized `errorCode`. The trigger is `scheduled`, `admin`, or `manual-import`.
+
+A run with a lost or expired source lease is shown as interrupted. Already committed counts remain available. Feed URLs, raw remote errors, and lease tokens are excluded from the response.
+
+**GET /security-events?page=1**
+
+Authentication: Required (Admin role). Returns `events` and `pagination` (20 results per page, newest first). Event fields are `id`, `type`, `requestId`, `method`, `route`, and `occurredAt`. Event types are `failed-login` and `access-denied`. Requests are correlated without exposing credentials, submitted emails, or request bodies.
 
 ### Notifications (planned)
 

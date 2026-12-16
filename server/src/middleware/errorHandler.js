@@ -1,3 +1,6 @@
+const SecurityEvent = require('../models/SecurityEvent');
+const { InvalidCredentialsError } = require('../utils/errors');
+
 const errorResponses = {
   ValidationError: [400, 'ValidationError'],
   UnauthorizedError: [401, 'UnauthorizedError'],
@@ -18,7 +21,7 @@ const parserResponses = {
   'encoding.unsupported': [415, 'UnsupportedMediaTypeError', 'Unsupported request encoding']
 };
 
-const errorHandler = (err, req, res, next) => {
+const errorHandler = async (err, req, res, next) => {
   if (res.headersSent) return next(err);
 
   const response = err.code === 11000
@@ -27,7 +30,20 @@ const errorHandler = (err, req, res, next) => {
   const [status, error, message = err.message] = response ??
     [500, 'InternalServerError', 'An unexpected error occurred'];
 
-  if (status >= 500) console.error('API request failed', { status, error });
+  if (err instanceof InvalidCredentialsError || status === 403) {
+    try {
+      const route = req.route?.path;
+      await SecurityEvent.create({
+        type: err instanceof InvalidCredentialsError ? 'failed-login' : 'access-denied',
+        requestId: req.requestId,
+        route: (req.baseUrl || '') + (typeof route === 'string' ? route : '') || '/api',
+        method: req.method
+      });
+    } catch {
+      console.error('Could not record security event', { requestId: req.requestId });
+    }
+  }
+  if (status >= 500) console.error('API request failed', { status, error, requestId: req.requestId });
   res.status(status).json({ error, message });
 };
 
