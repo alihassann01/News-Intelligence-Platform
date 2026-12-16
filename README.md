@@ -37,7 +37,7 @@ npm.cmd ci
 if (-not (Test-Path .env)) { Copy-Item ../.env.example .env }
 ```
 
-Copy the template only when creating a new configuration. Set `MONGODB_URI` and `JWT_SECRET` in `server/.env`, then run `npm.cmd run dev`. The API defaults to port 5000. Ingestion, claim reviews, and notification delivery require a MongoDB replica set or sharded cluster. Atlas deployments already provide a supported topology. For a local replica set named rs0, use mongodb://localhost:27017/news-intelligence?replicaSet=rs0. Check `http://localhost:5000/api/health` for liveness.
+Copy the template only when creating a new configuration. Set `MONGODB_URI` and `JWT_SECRET` in `server/.env`, then run `npm.cmd run dev`. The API defaults to port 5000. Ingestion, claim reviews, and notification delivery require a MongoDB replica set or sharded cluster. Atlas deployments already provide a supported topology. For a local replica set named rs0, use mongodb://localhost:27017/news-intelligence?replicaSet=rs0. Check `http://localhost:5000/api/health` for liveness and `http://localhost:5000/api/ready` for a writable transaction-capable database.
 
 ### Browser origins and authentication
 
@@ -71,6 +71,7 @@ The two-hour default does not shorten tokens issued earlier. If you need to inva
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | GET | `/api/health` | None | Liveness check |
+| GET | `/api/ready` | None | Readiness check for a writable replica set or sharded cluster |
 | POST | `/api/auth/signup` | None | Register as a Reader |
 | POST | `/api/auth/login` | None | Login, returns JWT |
 | GET | `/api/auth/me` | Bearer | Current user profile |

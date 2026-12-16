@@ -3,6 +3,7 @@ process.env.CORS_ORIGINS = 'http://localhost:5173';
 const app = require('../../src/app');
 const jwt = require('jsonwebtoken');
 const generateToken = require('../../src/utils/generateToken');
+const { connect, disconnect } = require('../db');
 
 describe('Health check', () => {
   it('GET /api/health returns ok', async () => {
@@ -11,6 +12,13 @@ describe('Health check', () => {
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ok');
     expect(res.body.timestamp).toBeDefined();
+  });
+
+  it('does not report ready before connecting to MongoDB', async () => {
+    const res = await request(app).get('/api/ready');
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ status: 'unavailable' });
+    expect(res.headers['cache-control']).toBe('no-store');
   });
 
   it('returns 404 for unknown routes', async () => {
@@ -61,4 +69,24 @@ describe('API request boundaries', () => {
     expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
     expect((await request(app).get('/api/health')).status).toBe(200);
   });
+});
+
+describe('Readiness with MongoDB', () => {
+  it('refuses standalone MongoDB even when a connection is open', async () => {
+    await connect();
+    try {
+      await request(app).get('/api/ready').expect(503, { status: 'unavailable' });
+    } finally {
+      await disconnect();
+    }
+  }, 300000);
+
+  it('reports readiness on a writable replica set', async () => {
+    await connect({ replicaSet: true });
+    try {
+      await request(app).get('/api/ready').expect(200, { status: 'ready' });
+    } finally {
+      await disconnect();
+    }
+  }, 300000);
 });

@@ -9,6 +9,10 @@ This document defines the complete API contract for the News Intelligence Platfo
 http://localhost:5000/api
 ```
 
+## Service probes
+
+`GET /health` checks API liveness. `GET /ready` verifies that the database can accept transaction-backed traffic. It returns 200 with `{"status":"ready"}` for a writable replica set or sharded cluster, or 503 with `{"status":"unavailable"}` otherwise. Both probes are public and omit database connection details.
+
 ## Authentication (Week 2)
 
 New tokens expire after two hours by default. Set JWT_EXPIRES_IN to override the default. Existing tokens retain the expiration issued with them. Login and signup share a per-IP limit of 20 requests in 15 minutes per server instance. A limited request returns 429 with Retry-After.
