@@ -1,12 +1,12 @@
 const ClaimObservation = require('../models/ClaimObservation');
 const { compareObservations } = require('./claimComparison');
 
-async function readEvidence(storyId) {
+async function readEvidence(storyId, session = null) {
   const rows = await ClaimObservation.find({ story: storyId })
     .select('claim article articleVersion source excerpt origin entity measurements referenceDates createdAt')
-    .populate('source', 'name originGroup credibilityScore')
-    .populate('articleVersion', 'publishedDate createdAt number')
-    .sort({ createdAt: 1, _id: 1 }).lean();
+    .populate({ path: 'source', select: 'name originGroup credibilityScore', ordered: !!session })
+    .populate({ path: 'articleVersion', select: 'publishedDate createdAt number' })
+    .sort({ createdAt: 1, _id: 1 }).session(session).lean();
 
   const observations = rows.map((row) => ({
     id: String(row._id),

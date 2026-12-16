@@ -5,6 +5,7 @@ export function useApiResource(load, refreshKey) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (!load) return;
     const controller = new AbortController();
     setState((previous) => ({ data: previous.data, error: null, loading: true }));
 

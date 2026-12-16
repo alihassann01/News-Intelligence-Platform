@@ -1,9 +1,11 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { useLiveUpdates } from '../context/useLiveUpdates';
 import { useAuth } from '../context/useAuth';
 
 export default function Navigation() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { unreadCount } = useLiveUpdates();
 
   const handleLogout = () => {
     logout();
@@ -50,6 +52,9 @@ export default function Navigation() {
 
             {user ? (
               <>
+                <Link to="/notifications" className="rounded px-3 py-2 hover:bg-blue-700">
+                  Notifications{unreadCount > 0 ? ' (' + unreadCount + ')' : ''}
+                </Link>
                 <Link
                   to="/profile"
                   className="px-3 py-2 rounded-md hover:bg-blue-700 transition-colors"

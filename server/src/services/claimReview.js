@@ -1,3 +1,7 @@
+const mongoose = require('mongoose');
+const OutboxEvent = require('../models/OutboxEvent');
+const { DEFAULT_TOPIC } = require('../config/storyRules');
+const { queueStoryEvent } = require('./notificationOutbox');
 const ClaimReview = require('../models/ClaimReview');
 const Claim = require('../models/Claim');
 const ClaimObservation = require('../models/ClaimObservation');
@@ -51,14 +55,23 @@ async function reviewEvidence(storyId, evidence) {
 }
 
 async function appendReview(fields, expectedVersion) {
-  await ClaimReview.init();
+  await Promise.all([ClaimReview.init(), OutboxEvent.init()]);
   const { kind, target } = fields;
   const previous = await ClaimReview.findOne({ kind, target }).sort({ version: -1 }).select('version').lean();
   if ((previous?.version ?? 0) !== expectedVersion) {
     throw new ConflictError('This review changed. Reload and try again.');
   }
   try {
-    const row = await ClaimReview.create({ ...fields, version: expectedVersion + 1 });
+    const row = await mongoose.connection.transaction(async (session) => {
+      const review = await new ClaimReview({ ...fields, version: expectedVersion + 1 }).save({ session });
+      const story = await Story.findById(fields.story).select('title topic').session(session).lean();
+      if (!story) throw new NotFoundError('Story not found');
+      const type = kind === 'verdict' ? 'CLAIM_VERDICT' : 'CLAIM_CONFLICT';
+      const subject = kind === 'verdict' ? ' verdict in ' : ' comparison in ';
+      await queueStoryEvent({ ...story, topic: story.topic ?? DEFAULT_TOPIC }, type,
+        fields.decision + subject + story.title, session);
+      return review;
+    });
     await row.populate('reviewer', 'name');
     return serializeReview(row);
   } catch (error) {

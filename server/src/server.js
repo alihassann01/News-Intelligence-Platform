@@ -1,8 +1,11 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
+const { createServer } = require('node:http');
 const app = require('./app');
 const connectDB = require('./config/database');
 const readIngestionSchedule = require('./config/ingestionSchedule');
+const { startOutboxWorker } = require('./services/notificationOutbox');
+const { attachLiveUpdates } = require('./services/liveUpdates');
 const { startIngestionScheduler } = require('./services/ingestionScheduler');
 
 async function start() {
@@ -10,7 +13,10 @@ async function start() {
   const schedule = readIngestionSchedule();
   await connectDB();
   const port = process.env.PORT || 5000;
-  const server = app.listen(port, () => console.log('Server running on port ' + server.address().port));
+  const server = createServer(app);
+  const live = attachLiveUpdates(server);
+  const stopOutbox = startOutboxWorker(live.publish);
+  server.listen(port, () => console.log('Server running on port ' + server.address().port));
   const stopScheduler = startIngestionScheduler(schedule);
 
   let closing = false;
@@ -18,8 +24,7 @@ async function start() {
     if (closing) return;
     closing = true;
     try {
-      const drained = new Promise((resolve) => server.close(resolve));
-      await Promise.all([stopScheduler(), drained]);
+      await Promise.all([stopScheduler(), stopOutbox(), live.close()]);
       await mongoose.disconnect();
     } catch {
       console.error('Could not shut down cleanly');

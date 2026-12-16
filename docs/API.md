@@ -475,36 +475,41 @@ A run with a lost or expired source lease is shown as interrupted. Already commi
 
 Authentication: Required (Admin role). Returns `events` and `pagination` (20 results per page, newest first). Event fields are `id`, `type`, `requestId`, `method`, `route`, and `occurredAt`. Event types are `failed-login` and `access-denied`. Requests are correlated without exposing credentials, submitted emails, or request bodies.
 
-### Notifications (planned)
+### Follows
 
-The example below describes the intended response. The route is pending.
+Readers and Fact-Checkers can manage their own follows. The account comes from the Bearer token.
 
-#### Get User Notifications
+| Method | Path | Response |
+|--------|------|----------|
+| GET | `/follows` | 200 with `follows`, an array of `kind`, `target`, and `createdAt` |
+| PUT | `/follows/:kind/:target` | 204 after following a story or topic |
+| DELETE | `/follows/:kind/:target` | 204 after unfollowing a story or topic |
 
-**GET /notifications**
+Use `story` and a story ID, or `topic` and a topic ID returned by `GET /stories`. Repeated PUT and DELETE calls are safe. An unknown story on PUT returns 404. Invalid types or IDs return 400.
 
-Retrieve notifications for the authenticated user.
+### Notifications
 
-Authentication: Required
+All notification endpoints require a Bearer token and operate on the current account.
 
-Query Parameters:
-- `unreadOnly` (optional): Filter unread notifications (default: false)
+| Method | Path | Response |
+|--------|------|----------|
+| GET | `/notifications?page=1` | 200 with `notifications` and `pagination` |
+| GET | `/notifications/unread-count` | 200 with `unreadCount` |
+| PATCH | `/notifications/:id/read` | 204 for an owned notification, 404 for others |
+| PATCH | `/notifications/read-all` | 204 after marking all of the account's current notifications read |
 
-Response (200):
-```json
-{
-  "notifications": [
-    {
-      "id": "notification-id",
-      "type": "NEW_STORY|CLAIM_VERDICT|CLAIM_CONFLICT|SYSTEM",
-      "message": "New claim verdict: True",
-      "relatedStory": "story-id",
-      "isRead": false,
-      "createdAt": "2025-01-15T10:00:00.000Z"
-    }
-  ]
-}
-```
+The list returns up to 20 notifications per page in newest-first order. Each entry has `id`, `type`, `message`, `storyId`, `isRead`, and `createdAt`. Pagination includes `currentPage`, `totalPages`, and `totalItems`. Supported types are `NEW_STORY`, `STORY_UPDATE`, `CLAIM_CONFLICT`, `CLAIM_VERDICT`, and `SYSTEM` for existing system records. A user who follows both a story and its topic receives one notification per event. A follow created after an event does not receive that event.
+
+### Live updates
+
+Socket.IO is served on `/socket.io/` on the API origin. Connect with the JWT in handshake `auth.token`. Connections expire with their JWT. The server associates the socket with the account from the token.
+
+| Event | Payload | Audience |
+|-------|---------|----------|
+| `story:changed` | `{ "eventId": "id", "storyId": "id" }` | Signed-in clients |
+| `notification:created` | `{ "id": "id" }` | Notification owner |
+
+Events are invalidation signals for committed data. Clients read fresh data through REST on a matching event, on reconnect, and when the browser regains focus. A missed socket event can be recovered through REST.
 
 ---
 

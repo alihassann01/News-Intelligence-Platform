@@ -92,6 +92,10 @@ Login and signup store the returned JWT in `localStorage`. On page load, `AuthCo
 
 The Fact-Check link is visible to Fact-Checkers. The same role check also applies when opening the dashboard URL directly. The dashboard lists pending flags and candidate conflicts. Selecting a queue item opens its source evidence. Comparison decisions and value verdicts refresh the story evidence and queue after saving. A verdict requires an evidence URL and a review note.
 
+## Following and notifications
+
+Readers and Fact-Checkers can follow stories from the detail page and topics from the feed filter. The navigation shows the unread count. The Notifications page supports paging, read-one and read-all, and links back to the story. Socket.IO uses the API origin with the current account token. The client reloads the relevant REST data when an event arrives, on reconnect, and on focus.
+
 ## Story claims
 
 Story details show source excerpts linked to article versions, normalized values, automatic and effective scores, and review history. Same-origin corrections appear on the article timeline. Readers and Fact-Checkers can flag an individual claim with a reason. Only Fact-Checkers can publish reviews.

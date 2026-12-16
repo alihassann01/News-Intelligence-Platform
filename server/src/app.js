@@ -1,6 +1,7 @@
 ﻿const express = require('express');
 const { randomUUID } = require('node:crypto');
 const cors = require('cors');
+const allowedOrigins = require('./config/allowedOrigins');
 const errorHandler = require('./middleware/errorHandler');
 const authRoutes = require('./routes/authRoutes');
 const sourceRoutes = require('./routes/sourceRoutes');
@@ -8,24 +9,19 @@ const storyRoutes = require('./routes/storyRoutes');
 const claimRoutes = require('./routes/claimRoutes');
 const claimReviewRoutes = require('./routes/claimReviewRoutes');
 const articleRoutes = require('./routes/articleRoutes');
+const followRoutes = require('./routes/followRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 const operationsRoutes = require('./routes/operationsRoutes');
 
 const app = express();
 
 // Middleware
-const localOrigins = [
-  'http://localhost:5173', 'http://127.0.0.1:5173',
-  'http://localhost:5174', 'http://127.0.0.1:5174'
-];
-const allowedOrigins = process.env.CORS_ORIGINS === undefined
-  ? (process.env.NODE_ENV === 'production' ? [] : localOrigins)
-  : process.env.CORS_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean);
 app.use((req, res, next) => {
   req.requestId = randomUUID();
   res.set('X-Request-ID', req.requestId);
   next();
 });
-app.use(cors({ origin: allowedOrigins, exposedHeaders: ['X-Request-ID'] }));
+app.use(cors({ origin: allowedOrigins(), exposedHeaders: ['X-Request-ID'] }));
 app.use(express.json());
 
 // Health check endpoint
@@ -43,6 +39,8 @@ app.use('/api/stories', storyRoutes);
 app.use('/api/claims', claimRoutes);
 app.use('/api/claim-review', claimReviewRoutes);
 app.use('/api/articles', articleRoutes);
+app.use('/api/follows', followRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.use('/api', operationsRoutes);
 
 // Unmatched routes use the same JSON error format.

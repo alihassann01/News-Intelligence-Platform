@@ -4,6 +4,8 @@ const ArticleVersion = require('../models/ArticleVersion');
 const Claim = require('../models/Claim');
 const ClaimObservation = require('../models/ClaimObservation');
 const Story = require('../models/Story');
+const { readEvidence } = require('./storyEvidence');
+const { queueStoryEvent } = require('./notificationOutbox');
 const { groupArticle } = require('./storyGrouper');
 const { extractObservations, canonicalExcerpt } = require('./claimExtractor');
 
@@ -25,11 +27,11 @@ function findArticle(url, session) {
   }).sort({ canonicalUrl: -1, _id: 1 }).session(session ?? null);
 }
 
-async function linkClaims(article, version, story, session) {
+async function linkClaims(article, version, story, observations, session) {
   const existing = await Claim.find({ story: story._id }).session(session);
   let created = 0;
 
-  for (const observation of extractObservations(version)) {
+  for (const observation of observations) {
     const text = observation.excerpt;
     const excerptKey = canonicalExcerpt(text);
     // Reuse exact observations from the same article, including legacy claims.
@@ -57,15 +59,28 @@ async function linkClaims(article, version, story, session) {
 async function appendVersion(article, input, story, session) {
   const { title, content, publishedDate } = input;
   const number = (article.revisionNumber ?? 0) + 1;
+  const newStory = number === 1 && story.articles.length === 0;
   const version = await new ArticleVersion({
     article: article._id, number, title, content, publishedDate, fingerprint: fingerprint(input)
   }).save({ session });
-  const claimsExtracted = await linkClaims(article, version, story, session);
+  const observations = extractObservations(version);
+  let claimsExtracted = 0;
+  if (observations.length) {
+    const before = await readEvidence(story._id, session);
+    claimsExtracted = await linkClaims(article, version, story, observations, session);
+    const after = await readEvidence(story._id, session);
+    const existingComparisons = new Set(before.comparisons.map(({ id }) => id));
+    if (after.comparisons.some(({ id }) => !existingComparisons.has(id))) {
+      await queueStoryEvent(story, 'CLAIM_CONFLICT', 'New conflicting reports in ' + story.title, session);
+    }
+  }
   const claimCount = await Claim.countDocuments({ story: story._id }).session(session);
   await Story.updateOne({ _id: story._id }, {
     $set: { claimCount },
     $max: { lastActivityAt: version.createdAt, ...(publishedDate ? { latestPublishedAt: publishedDate } : {}) }
   }, { session });
+  await queueStoryEvent(story, newStory ? 'NEW_STORY' : 'STORY_UPDATE',
+    (newStory ? 'New story: ' : 'New article or revision in ') + story.title, session);
   article.set({ title, content, publishedDate, revisionNumber: number });
   await article.save({ session });
   return claimsExtracted;

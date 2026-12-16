@@ -1,4 +1,6 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { LiveUpdatesProvider } from './context/LiveUpdatesProvider';
+import Notifications from './pages/Notifications';
 import { AuthProvider } from './context/AuthContext';
 import { RequireAuth, RequireRole } from './components/RequireAuth';
 import Home from './pages/Home';
@@ -27,6 +29,7 @@ const router = createBrowserRouter([
   {
     element: <RequireAuth />,
     children: [
+      { path: '/notifications', element: <Notifications /> },
       { path: '/profile', element: <Profile /> },
       { path: '/stories', element: <StoryFeed /> },
       { path: '/stories/:id', element: <StoryDetail /> },
@@ -52,7 +55,9 @@ const router = createBrowserRouter([
 function App() {
   return (
     <AuthProvider>
-      <RouterProvider router={router} />
+      <LiveUpdatesProvider>
+        <RouterProvider router={router} />
+      </LiveUpdatesProvider>
     </AuthProvider>
   );
 }

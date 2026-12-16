@@ -5,12 +5,14 @@ import Navigation from '../components/Navigation';
 import ResourceError from '../components/ResourceError';
 import ClaimPanel from '../components/ClaimPanel';
 import { getReviewQueue, getStoryClaims } from '../api/claims';
+import { useLiveUpdates } from '../context/useLiveUpdates';
 import { useApiResource } from '../hooks/useApiResource';
 import { apiMessage, formatDateTime } from '../utils/presentation';
 
 function SelectedReview({ item, onReview }) {
   const load = useCallback((signal) => getStoryClaims(item.storyId, signal), [item.storyId]);
-  const result = useApiResource(load);
+  const { catchup, stories } = useLiveUpdates();
+  const result = useApiResource(load, catchup + ':' + (stories.get(item.storyId) ?? ''));
   return (
     <div className="min-w-0">
       <h2 className="text-xl font-semibold">{item.storyTitle ?? 'Selected story'}</h2>
@@ -34,7 +36,8 @@ export default function FactCheckDashboard() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
   const load = useCallback((signal) => getReviewQueue(page, signal), [page]);
-  const queue = useApiResource(load);
+  const { catchup, feed } = useLiveUpdates();
+  const queue = useApiResource(load, catchup + ':' + feed);
   const { items = [], pagination } = queue.data ?? {};
   return (
     <>
@@ -44,10 +47,10 @@ export default function FactCheckDashboard() {
         <div className="grid gap-5 lg:grid-cols-[1fr_2fr]">
           <section>
             <h2 className="text-xl font-semibold">Review queue</h2>
-            {queue.loading && <p role="status">Loading review queue...</p>}
+            {queue.loading && !queue.data && <p role="status">Loading review queue...</p>}
             {!queue.loading && queue.error && <ResourceError message={apiMessage(queue.error, 'Could not load the review queue.')} onRetry={queue.reload} />}
             {!queue.loading && !queue.error && items.length === 0 && <p className="mt-2 text-gray-600">No pending reviews on this page.</p>}
-            {!queue.loading && !queue.error && (
+            {queue.data && !queue.error && (
               <ol className="mt-2 space-y-2">
                 {items.map((item) => (
                   <li key={item.type + item.id}>

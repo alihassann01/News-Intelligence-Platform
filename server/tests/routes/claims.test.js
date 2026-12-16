@@ -10,6 +10,7 @@ const Claim = require('../../src/models/Claim');
 const NewsSource = require('../../src/models/NewsSource');
 const User = require('../../src/models/User');
 const generateToken = require('../../src/utils/generateToken');
+const OutboxEvent = require('../../src/models/OutboxEvent');
 const { flagClaim } = require('../../src/services/claimFlagging');
 
 let adminToken;
@@ -183,6 +184,7 @@ describe('Claims routes', () => {
       expect(res.status).toBe(200);
       expect(res.body.review.decision).toBe('Verified');
       expect(res.body.review.reviewer.id).toBeDefined();
+      expect(await OutboxEvent.countDocuments({ type: 'CLAIM_VERDICT', story: storyId })).toBe(1);
     });
 
     it('blocks an Admin from setting a verdict', async () => {
@@ -297,6 +299,7 @@ describe('Claims routes', () => {
     expect(after.body.items).toEqual([]);
     const publicEvidence = await request(app).get('/api/stories/' + storyId + '/claims').set('Authorization', 'Bearer ' + readerToken);
     expect(publicEvidence.body.comparisons[0].history[0].decision).toBe('Rejected');
+    expect(await OutboxEvent.countDocuments({ type: 'CLAIM_CONFLICT', story: storyId })).toBe(1);
   });
 
 });

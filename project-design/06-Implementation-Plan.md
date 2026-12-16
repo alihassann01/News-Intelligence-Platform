@@ -47,7 +47,7 @@ Ali owns all remaining backend, frontend, testing, and release work. Keep the co
 | [ ] **B2. Use one reproducible setup** | Ali | Document the supported Node.js version and local or Atlas MongoDB replica-set setup. Use existing lockfiles with `npm ci`. Keep seed fixtures in a dedicated test/demo database. Keep real credentials out of logs, fixtures and Git. |
 | [ ] **B3. Establish frontend and review baseline** | Ali | Run lint and build. Isolate lint cleanup from feature changes where practical. Define the response shapes for story summaries, claim values, errors and queue pagination. |
 
-M1 was merged into main in PR #11. A1 through A3 are delivered. A4 provides a read-only inventory command tested against fixture accounts. Review the deployment database and approved role assignments before rollout. Verification passed 88 backend tests, the production build, and browser checks against the built UI with simulated API responses. M2 passed 130 backend tests and merged into main in PR #12. M3 is implemented on `feat/m3-claim-observations` and awaiting merge before M4. The full suite passed 144 backend tests across 13 suites. The production frontend build and lint passed. The Riverside gate passed in Chrome against the API and a temporary replica set, including Reader flagging and a persisted Fact-Checker verdict with evidence.
+M1 was merged into main in PR #11. A1 through A3 are delivered. A4 provides a read-only inventory command tested against fixture accounts. Review the deployment database and approved role assignments before rollout. Verification passed 88 backend tests, the production build, and browser checks against the built UI with simulated API responses. M2 passed 130 backend tests and merged into main in PR #12. M3 merged into main in PR #13. The full suite passed 144 backend tests across 13 suites. The production frontend build and lint passed. The Riverside gate passed in Chrome against the API and a temporary replica set, including Reader flagging and a persisted Fact-Checker verdict with evidence.
 
 ### M1 · Secure the existing workflows
 
@@ -90,12 +90,14 @@ Automatic matching uses a single supported measurement and an exact normalized s
 
 | Work item | Owner | Implementation and acceptance |
 | --- | --- | --- |
-| [ ] **L1. Store story and topic follows** · FR-16 | Ali | Use unique ownership keys, list your own follows, and make repeat follow/unfollow operations safe. |
-| [ ] **L2. Persist notifications through the outbox** · FR-17–18 | Ali | Emit durable events after meaningful article, conflict or verdict changes. Deduplicate recipients across overlapping follows and worker retries. Add paginated list, unread count, and read-one/read-all endpoints. Scope each mutation to the signed-in user. |
-| [ ] **L3. Connect Socket.IO and recover on reconnect** · FR-19 | Ali | Authenticate socket joins and emit IDs only after data commits. In the browser, refetch affected views and use REST catch-up on reconnect. Check role or session expiration, missed updates, duplicate events and focus behavior. |
-| [ ] **L4. Integrate following and notifications UI** · FR-16–19 | Ali | Connect follow/unfollow actions, unread badge, notifications view, read controls and story deep links. Present a clear disconnected or retry state. |
+| [x] **L1. Store story and topic follows** · FR-16 | Ali | Use unique ownership keys, list your own follows, and make repeat follow/unfollow operations safe. |
+| [x] **L2. Persist notifications through the outbox** · FR-17–18 | Ali | Emit durable events after meaningful article, conflict or verdict changes. Deduplicate recipients across overlapping follows and worker retries. Add paginated list, unread count, and read-one/read-all endpoints. Scope each mutation to the signed-in user. |
+| [x] **L3. Connect Socket.IO and recover on reconnect** · FR-19 | Ali | Authenticate socket joins and emit IDs only after data commits. In the browser, refetch affected views and use REST catch-up on reconnect. Check role or session expiration, missed updates, duplicate events and focus behavior. |
+| [x] **L4. Integrate following and notifications UI** · FR-16–19 | Ali | Connect follow/unfollow actions, unread badge, notifications view, read controls and story deep links. Present a clear disconnected or retry state. |
 
 **Gate.** In two signed-in browsers, an evidence-backed verdict appears without a refresh and produces one notification for a user following through both story and topic. After disconnecting and reconnecting, the user sees missed updates and the correct unread state.
+
+The gate passed in two isolated Chrome profiles against a temporary MongoDB replica set. One user followed both the Riverside story and topic. The verdict and badge updated in the open story, with one notification. Blocking the live connection missed the next verdict; reconnecting recovered it through REST. Socket checks rejected an invalid token and disconnected a short-lived session at expiry. The current deployment uses one API instance for live delivery.
 
 ### M5 · Verify, migrate and submit
 

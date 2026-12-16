@@ -9,7 +9,7 @@ const notificationSchema = new mongoose.Schema({
   type: {
     type: String,
     required: true,
-    enum: ['NEW_STORY', 'CLAIM_VERDICT', 'CLAIM_CONFLICT', 'SYSTEM']
+    enum: ['NEW_STORY', 'STORY_UPDATE', 'CLAIM_VERDICT', 'CLAIM_CONFLICT', 'SYSTEM']
   },
   message: {
     type: String,
@@ -19,6 +19,7 @@ const notificationSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Story'
   },
+  event: { type: mongoose.Schema.Types.ObjectId, ref: 'OutboxEvent' },
   isRead: {
     type: Boolean,
     required: true,
@@ -30,5 +31,10 @@ const notificationSchema = new mongoose.Schema({
 
 // Index for fast per-user notification queries and unread filtering
 notificationSchema.index({ user: 1, isRead: 1, createdAt: -1 });
+
+notificationSchema.index({ user: 1, createdAt: -1, _id: -1 });
+notificationSchema.index({ user: 1, event: 1 }, {
+  unique: true, partialFilterExpression: { event: { $type: 'objectId' } }
+});
 
 module.exports = mongoose.model('Notification', notificationSchema);

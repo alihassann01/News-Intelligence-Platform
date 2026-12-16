@@ -3,6 +3,23 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const { UnauthorizedError, ForbiddenError } = require('../utils/errors');
 
+async function loadSession(token) {
+  let decoded;
+  try {
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    throw new UnauthorizedError('Invalid or expired token');
+  }
+
+  if (!mongoose.isObjectIdOrHexString(decoded?.id)) {
+    throw new UnauthorizedError('Invalid or expired token');
+  }
+
+  const user = await User.findById(decoded.id);
+  if (!user) throw new UnauthorizedError('User no longer exists');
+  return { user, expiresAt: decoded.exp * 1000 };
+}
+
 // Verifies the Bearer token and attaches the user to req.user
 const authenticate = async (req, res, next) => {
   try {
@@ -12,25 +29,7 @@ const authenticate = async (req, res, next) => {
       throw new UnauthorizedError('Authentication token required');
     }
 
-    const token = authHeader.split(' ')[1];
-
-    let decoded;
-    try {
-      decoded = jwt.verify(token, process.env.JWT_SECRET);
-    } catch (err) {
-      throw new UnauthorizedError('Invalid or expired token');
-    }
-
-    if (!mongoose.isObjectIdOrHexString(decoded?.id)) {
-      throw new UnauthorizedError('Invalid or expired token');
-    }
-
-    const user = await User.findById(decoded.id);
-
-    if (!user) {
-      throw new UnauthorizedError('User no longer exists');
-    }
-
+    const { user } = await loadSession(authHeader.split(' ')[1]);
     req.user = user;
     next();
   } catch (err) {
@@ -55,4 +54,4 @@ const authorize = (...roles) => {
   };
 };
 
-module.exports = { authenticate, authorize };
+module.exports = { authenticate, authorize, loadSession };
