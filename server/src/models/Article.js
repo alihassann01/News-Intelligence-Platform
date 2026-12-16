@@ -30,6 +30,10 @@ const articleSchema = new mongoose.Schema({
     ref: 'NewsSource',
     required: true
   },
+  storyMatch: {
+    score: Number,
+    terms: { type: [String], default: undefined }
+  },
   story: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Story'

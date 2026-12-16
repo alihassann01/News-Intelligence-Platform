@@ -95,6 +95,25 @@ describe('Story routes', () => {
       expect(res.body.stories.map((story) => story.title)).toEqual(['Climate report (draft)']);
     });
 
+    it('orders matching topics by activity and treats missing topics as general', async () => {
+      await Story.create({
+        title: 'Older safety story', topic: 'public-safety', firstSeenAt: new Date('2025-01-01'),
+        lastActivityAt: new Date('2025-01-20')
+      });
+      await Story.create({
+        title: 'Newer safety story', topic: 'public-safety', firstSeenAt: new Date('2025-01-10'),
+        lastActivityAt: new Date('2025-01-11')
+      });
+      const browse = (topic) => request(app).get('/api/stories').query({ topic })
+        .set('Authorization', 'Bearer ' + readerToken);
+      const safety = await browse('public-safety');
+      const general = await browse('general');
+      expect(safety.body.stories.map(({ title }) => title)).toEqual(['Older safety story', 'Newer safety story']);
+      expect(safety.body.topics).toContainEqual({ id: 'public-safety', label: 'Public safety' });
+      expect(general.body.stories.map(({ topic }) => topic)).toEqual(['general']);
+      expect((await browse('made-up-topic')).status).toBe(400);
+    });
+
     it('respects page and limit params', async () => {
       for (let i = 0; i < 5; i++) {
         await Story.create({ title: `Extra Story ${i}`, firstSeenAt: new Date() });
@@ -129,6 +148,9 @@ describe('Story routes', () => {
       expect(res.body.story.articles).toHaveLength(1);
       expect(res.body.story.articles[0].url).toBe('https://example.com/article/1');
       expect(res.body.story.articles[0].source.name).toBe('Test Feed');
+      expect(res.body.story.timeline).toEqual([expect.objectContaining({
+        articleId: res.body.story.articles[0].id, kind: 'report', versionNumber: 1
+      })]);
     });
 
     it('returns 404 for unknown id', async () => {

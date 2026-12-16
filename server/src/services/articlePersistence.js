@@ -58,8 +58,6 @@ async function linkClaims(article, version, story, session) {
     }
   }
 
-  const claimCount = await Claim.countDocuments({ story: story._id }).session(session);
-  await Story.updateOne({ _id: story._id }, { $set: { claimCount } }, { session });
   return created;
 }
 
@@ -70,6 +68,11 @@ async function appendVersion(article, input, story, session) {
     article: article._id, number, title, content, publishedDate, fingerprint: fingerprint(input)
   }).save({ session });
   const claimsExtracted = await linkClaims(article, version, story, session);
+  const claimCount = await Claim.countDocuments({ story: story._id }).session(session);
+  await Story.updateOne({ _id: story._id }, {
+    $set: { claimCount },
+    $max: { lastActivityAt: version.createdAt, ...(publishedDate ? { latestPublishedAt: publishedDate } : {}) }
+  }, { session });
   article.set({ title, content, publishedDate, revisionNumber: number });
   await article.save({ session });
   return claimsExtracted;

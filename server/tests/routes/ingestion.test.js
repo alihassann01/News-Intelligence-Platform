@@ -241,3 +241,99 @@ describe('Ingestion recovery and article versions', () => {
     expect(source.ingestionLease).toBeUndefined();
   });
 });
+
+describe('Story clustering and timeline', () => {
+  const publishedDate = '2025-01-10T09:00:00Z';
+  const importTitled = (title, fields = {}) => submitManual(adminToken, { title, publishedDate, ...fields });
+  const linkedStory = async (url = article.url) => {
+    const row = await Article.findOne({ url });
+    return String(row.story);
+  };
+
+  it.each([
+    ['2025-01-07T09:00:00Z', true],
+    ['2025-01-13T09:00:00Z', true],
+    ['2025-01-07T08:59:59.999Z', false],
+    ['2025-01-13T09:00:00.001Z', false]
+  ])('enforces the inclusive publication window against %s', async (date, expected) => {
+    const candidate = await Story.create({ title: 'alpha bravo echo', latestPublishedAt: date });
+    const res = await importTitled('alpha bravo charlie delta');
+    expect(res.status).toBe(201);
+    expect((await linkedStory()) === candidate.id).toBe(expected);
+  });
+
+  it('selects the best score, then latest publication, then stable ID', async () => {
+    await Story.create({ title: 'alpha bravo echo', latestPublishedAt: '2025-01-11T09:00:00Z' });
+    await Story.create({ title: 'alpha bravo charlie delta', latestPublishedAt: '2025-01-09T09:00:00Z' });
+    const winner = await Story.create({
+      _id: '000000000000000000000001',
+      title: 'alpha bravo charlie delta', latestPublishedAt: publishedDate
+    });
+    await Story.create({
+      _id: '000000000000000000000002',
+      title: 'alpha bravo charlie delta', latestPublishedAt: publishedDate
+    });
+
+    expect((await importTitled('alpha bravo charlie delta')).status).toBe(201);
+    expect(await linkedStory()).toBe(winner.id);
+    const stored = await Article.findOne({ url: article.url });
+    expect(stored.storyMatch.score).toBe(1);
+    expect(stored.storyMatch.terms).toEqual(['alpha', 'bravo', 'charlie', 'delta']);
+  });
+
+  it('uses the latest article date for a legacy story and never moves it backwards', async () => {
+    const legacyArticle = await Article.create({
+      ...article, url: 'https://example.com/reports/original',
+      source: manualSource.id, publishedDate: '2025-01-11T09:00:00Z'
+    });
+    const legacyStory = await Story.create({ title: article.title, articles: [legacyArticle.id] });
+
+    expect((await submitManual(adminToken)).status).toBe(201);
+    expect(await linkedStory()).toBe(legacyStory.id);
+    expect((await Story.findById(legacyStory.id)).latestPublishedAt.toISOString())
+      .toBe('2025-01-11T09:00:00.000Z');
+  });
+
+  it('does not group low-scoring or empty titles', async () => {
+    const weak = await Story.create({ title: 'alpha bravo echo', latestPublishedAt: publishedDate });
+    const empty = await Story.create({ title: 'the and for', latestPublishedAt: publishedDate });
+    const secondUrl = article.url + '/empty-terms';
+    expect((await importTitled('alpha bravo charlie delta extra another')).status).toBe(201);
+    expect((await importTitled('the and for', { url: secondUrl })).status).toBe(201);
+
+    expect(await linkedStory()).not.toBe(weak.id);
+    expect(await linkedStory(secondUrl)).not.toBe(empty.id);
+  });
+
+  it('groups separate articles from concurrent sources into the same story', async () => {
+    const secondSource = await NewsSource.create({ name: 'Second desk', type: 'Manual' });
+    const secondUrl = article.url + '/independent';
+    const [first, second] = await Promise.all([
+      submitManual(adminToken),
+      submitManual(adminToken, { sourceId: secondSource.id, url: secondUrl })
+    ]);
+    expect([first.status, second.status]).toEqual([201, 201]);
+    expect(await Story.countDocuments()).toBe(1);
+    expect(await linkedStory()).toBe(await linkedStory(secondUrl));
+  });
+
+  it('returns older reports and linked original/revised snapshots in chronological order', async () => {
+    const identicalTitle = 'City council confirms 26 homes restored';
+    const olderUrl = article.url + '/previous-report';
+    expect((await importTitled(identicalTitle)).status).toBe(201);
+    expect((await importTitled(identicalTitle, { url: olderUrl, publishedDate: '2025-01-09T09:00:00Z' })).status).toBe(201);
+    expect((await importTitled(identicalTitle, { content: 'The city council confirmed 31 homes were restored.' })).status).toBe(201);
+
+    const res = await request(app).get('/api/stories/' + await linkedStory())
+      .set('Authorization', 'Bearer ' + adminToken);
+    expect(res.status).toBe(200);
+    const entries = res.body.story.timeline;
+    expect(entries.map(({ kind }) => kind)).toEqual(['report', 'report', 'revision']);
+    expect(entries[0].url).toBe(olderUrl);
+    expect(entries[1].excerpt).toContain('26 homes');
+    expect(entries[2].excerpt).toContain('31 homes');
+    expect(entries[2].previousEntryId).toBe(entries[1].id);
+    expect(entries[2].source.name).toBe(manualSource.name);
+    expect(entries.map(({ occurredAt }) => occurredAt)).toEqual(entries.map(({ occurredAt }) => occurredAt).sort());
+  });
+});

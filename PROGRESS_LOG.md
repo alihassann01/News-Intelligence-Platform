@@ -17,7 +17,7 @@ The previous schedule for Weeks 5 and 6 is superseded by the [implementation pla
 
 | Milestone | Work | Status |
 |-----------|------|--------|
-| M2 | RSS, JSON and manual source adapters committed. Transactional ingestion, article revisions, legacy repair, and source leases verified locally with 114 passing backend tests. | In progress on feat/m2-rss-source-adapter. Next batch is clustering and story feed ordering; merge after all M2 batches pass. |
+| M2 | RSS, JSON and manual adapters and retry-safe ingestion committed. Story clustering, activity ordering, topic filtering, and linked revision timeline verified locally with 123 passing backend tests. | I3 ready to commit on feat/m2-rss-source-adapter. Next is I4 frontend integration; merge after all M2 batches pass. |
 | M3 | Claim comparison, scoring, flag quota and evidence-backed review | Planned |
 | M4 | Following, notifications and live updates | Planned |
 | M5 | Migration checks, release verification and submission | Planned |

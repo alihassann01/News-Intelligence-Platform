@@ -152,12 +152,13 @@ Public signup creates a Reader. An existing Admin uses this endpoint to assign F
 
 **GET /stories**
 
-Retrieve a paginated list of stories. A valid Bearer token is required.
+Retrieve a paginated list of stories, newest activity first. Activity comes from article ingestion and revision recording. Legacy stories use their stored update time or first-seen time. A valid Bearer token is required.
 
 Query Parameters:
 - `page` (optional): Page number (default: 1)
 - `limit` (optional): Items per page (default: 20)
 - `search` (optional): Literal title search, up to 100 characters
+- `topic` (optional): Topic ID from the response's `topics` list. Omit to show all topics. Older uncategorized stories are available under `general`.
 
 Response (200):
 ```json
@@ -167,10 +168,13 @@ Response (200):
       "id": "story-id",
       "title": "Breaking News Title",
       "firstSeenAt": "2025-01-15T08:00:00.000Z",
+      "lastActivityAt": "2025-01-15T09:10:00.000Z",
+      "topic": "public-safety",
       "articleCount": 15,
       "claimCount": 3
     }
   ],
+  "topics": [{ "id": "public-safety", "label": "Public safety" }],
   "pagination": {
     "currentPage": 1,
     "totalPages": 5,
@@ -183,7 +187,11 @@ Response (200):
 
 **GET /stories/:id**
 
-Retrieve a story with its articles. A valid Bearer token is required.
+Retrieve a story with its articles, topic, activity time, and chronological timeline. A valid Bearer token is required.
+
+An article matched to an existing story also includes an optional `storyMatch` object with its similarity score and shared terms.
+
+Timeline entries include an article ID, source, title, publication time, display time, version number and a short excerpt. A `report` uses its publication time when available. A `revision` uses the time the version was recorded and links to the previous entry via `previousEntryId`. A revision records a material source edit. Claim-level correction classification is handled separately.
 
 Response (200):
 ```json
@@ -192,7 +200,23 @@ Response (200):
     "id": "story-id",
     "title": "Story Title",
     "firstSeenAt": "2025-01-15T08:00:00.000Z",
+    "lastActivityAt": "2025-01-15T09:10:00.000Z",
+    "topic": "general",
     "claimCount": 3,
+    "timeline": [
+      {
+        "id": "version-id",
+        "kind": "report",
+        "articleId": "article-id",
+        "versionNumber": 1,
+        "title": "Article Title",
+        "url": "https://example.com/article",
+        "source": { "name": "BBC News", "credibilityScore": 0.95 },
+        "publishedDate": "2025-01-15T09:00:00.000Z",
+        "occurredAt": "2025-01-15T09:00:00.000Z",
+        "excerpt": "Article excerpt"
+      }
+    ],
     "articles": [
       {
         "id": "article-id",
