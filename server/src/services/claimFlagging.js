@@ -12,7 +12,11 @@ async function flagClaim(claimId, userId, reason, now = new Date()) {
   const end = new Date(start.getTime() + 86_400_000);
   const quotaId = String(userId) + ':' + day;
   await Promise.all([ClaimFlag.init(), FlagQuota.init()]);
-  await FlagQuota.updateOne({ _id: quotaId }, { $setOnInsert: { count: 0 } }, { upsert: true });
+  try {
+    await FlagQuota.updateOne({ _id: quotaId }, { $setOnInsert: { count: 0 } }, { upsert: true });
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+  }
 
   try {
     return await mongoose.connection.transaction(async (session) => {

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Navigation from '../components/Navigation';
 import ResourceError from '../components/ResourceError';
 import { getImportSources, importArticle } from '../api/sources';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { useApiResource } from '../hooks/useApiResource';
 import { apiMessage } from '../utils/presentation';
 

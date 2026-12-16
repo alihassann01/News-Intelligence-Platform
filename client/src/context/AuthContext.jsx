@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import PropTypes from 'prop-types';
+import { AuthContext } from './useAuth';
 import { getMe, SESSION_EXPIRED_EVENT } from '../api/auth';
-
-const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -72,6 +72,4 @@ export function AuthProvider({ children }) {
   );
 }
 
-export function useAuth() {
-  return useContext(AuthContext);
-}
+AuthProvider.propTypes = { children: PropTypes.node.isRequired };

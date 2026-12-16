@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import Navigation from '../components/Navigation';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 const ROLE_BADGE = {
   Admin: 'bg-red-100 text-red-700',

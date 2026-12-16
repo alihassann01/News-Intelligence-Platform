@@ -84,12 +84,20 @@ The two-hour default does not shorten tokens issued earlier. If you need to inva
 | GET | `/api/stories` | Bearer | List stories (paginated, searchable) |
 | GET | `/api/stories/:id` | Bearer | Story detail with articles |
 | GET | `/api/stories/:id/claims` | Bearer | Claims for a story |
-| POST | `/api/claims/:id/flag` | Bearer | Submit a claim flag |
-| POST | `/api/claims/:id/verdict` | Fact-Checker | Record a claim verdict |
+| POST | `/api/claims/:id/flag` | Reader or Fact-Checker | Flag a claim once within the five-per-UTC-day quota |
+| GET | `/api/claim-review/queue` | Fact-Checker | List pending flags and candidate conflicts |
+| POST | `/api/claim-review/comparisons/:id` | Fact-Checker | Record a comparison decision |
+| POST | `/api/claims/:id/verdict` | Fact-Checker | Record an evidence-backed verdict on a selected value |
 
 See [API documentation](docs/API.md) for request and response details.
 
-## M2 workflow in this branch
+## M3 claim comparison and review
+
+- Open a story to see comparable values, sourced excerpts, automatic support, verdict history, and corrections on the article timeline.
+- As a Reader, submit a reason under **Flag this claim**. As a Fact-Checker, open **Fact-Check** to see the oldest pending flags and candidate conflicts, review their evidence, and publish a verdict or comparison decision.
+- Set origin groups on independent sources so the system can distinguish them from syndicated copies. Automatic comparisons require a supported measurement, an explicit ISO reference date, and a matching normalized metric phrase. Observations without sufficient context can still appear as individual claims.
+
+## M2 workflow
 
 - Open `/stories` to browse by activity, filter by topic, or view linked article versions.
 - Admins can open `/admin/sources` to create sources, edit credibility ratings and origin groups, and check the result of a manual ingestion run.
@@ -112,4 +120,4 @@ M1 was merged into main in PR #11. Public signup creates a Reader; an Admin can 
 | Frontend build from `client/` | `npm.cmd run build` | Passed |
 | Frontend lint from `client/` | `npm.cmd run lint` | 9 existing errors and 1 existing warning |
 
-Browser checks with simulated API responses also passed for sign-in errors, protected story links, role restrictions, session expiry, and logout. See the [progress log](PROGRESS_LOG.md) for verification history and the [bug log](BUG_LOG.md) for open issues. M2 is the next milestone in the [implementation plan](project-design/06-Implementation-Plan.md).
+Browser checks with simulated API responses also passed for sign-in errors, protected story links, role restrictions, session expiry, and logout. See the [progress log](PROGRESS_LOG.md) for verification history and the [bug log](BUG_LOG.md) for open issues. See the [implementation plan](project-design/06-Implementation-Plan.md) for milestone status.

@@ -1,17 +1,76 @@
+import { useCallback, useState } from 'react';
+import PropTypes from 'prop-types';
+import { Link } from 'react-router-dom';
 import Navigation from '../components/Navigation';
+import ResourceError from '../components/ResourceError';
+import ClaimPanel from '../components/ClaimPanel';
+import { getReviewQueue, getStoryClaims } from '../api/claims';
+import { useApiResource } from '../hooks/useApiResource';
+import { apiMessage, formatDateTime } from '../utils/presentation';
 
-function FactCheckDashboard() {
+function SelectedReview({ item, onReview }) {
+  const load = useCallback((signal) => getStoryClaims(item.storyId, signal), [item.storyId]);
+  const result = useApiResource(load);
+  return (
+    <div className="min-w-0">
+      <h2 className="text-xl font-semibold">{item.storyTitle ?? 'Selected story'}</h2>
+      <Link to={'/stories/' + item.storyId} className="text-blue-700 underline">Open story</Link>
+      {item.reason && <p className="mt-2">Flag reason: {item.reason}</p>}
+      {result.loading && <p role="status">Loading claim evidence...</p>}
+      {!result.loading && result.error &&
+        <ResourceError message={apiMessage(result.error, 'Could not load claim evidence.')} onRetry={result.reload} />}
+      {result.data &&
+        <ClaimPanel storyId={item.storyId} evidence={result.data} role="Fact-Checker" selected={item}
+          onSaved={() => { result.reload(); onReview(); }} />}
+    </div>
+  );
+}
+SelectedReview.propTypes = {
+  item: PropTypes.shape({ storyId: PropTypes.string.isRequired, storyTitle: PropTypes.string, reason: PropTypes.string }).isRequired,
+  onReview: PropTypes.func.isRequired,
+};
+
+export default function FactCheckDashboard() {
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState(null);
+  const load = useCallback((signal) => getReviewQueue(page, signal), [page]);
+  const queue = useApiResource(load);
+  const { items = [], pagination } = queue.data ?? {};
   return (
     <>
       <Navigation />
-      <div className="container mx-auto p-8">
-        <h1 className="text-4xl font-bold">Fact-Check Dashboard</h1>
-        <div className="mt-8">
-          <p>Claims will appear here</p>
+      <main className="container mx-auto p-4 sm:p-8">
+        <h1 className="mb-4 text-3xl font-bold">Fact-Check Dashboard</h1>
+        <div className="grid gap-5 lg:grid-cols-[1fr_2fr]">
+          <section>
+            <h2 className="text-xl font-semibold">Review queue</h2>
+            {queue.loading && <p role="status">Loading review queue...</p>}
+            {!queue.loading && queue.error && <ResourceError message={apiMessage(queue.error, 'Could not load the review queue.')} onRetry={queue.reload} />}
+            {!queue.loading && !queue.error && items.length === 0 && <p className="mt-2 text-gray-600">No pending reviews on this page.</p>}
+            {!queue.loading && !queue.error && (
+              <ol className="mt-2 space-y-2">
+                {items.map((item) => (
+                  <li key={item.type + item.id}>
+                    <button type="button" className="w-full rounded border p-3 text-left hover:border-blue-600"
+                      aria-pressed={item.id === selected?.id} onClick={() => setSelected(item)}>
+                      <span className="block text-sm font-medium">{item.type === 'flag' ? 'Flagged claim' : 'Candidate conflict'}</span>
+                      <span className="block break-words">{item.text}</span>
+                      <span className="block text-xs text-gray-600">{formatDateTime(item.createdAt)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {pagination && (
+              <nav aria-label="Review pages" className="mt-3 flex gap-3">
+                <button className="underline disabled:opacity-40" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+                <button className="underline disabled:opacity-40" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>Next</button>
+              </nav>
+            )}
+          </section>
+          {selected && <SelectedReview key={selected.type + selected.id} item={selected} onReview={queue.reload} />}
         </div>
-      </div>
+      </main>
     </>
   );
 }
-
-export default FactCheckDashboard;

@@ -237,92 +237,76 @@ Response (200):
 
 ---
 
-### Claims (Week 4)
+### Claims and fact-check review
 
 #### Get Story Claims
 
 **GET /stories/:id/claims**
 
-Retrieve all claims for a story. A valid Bearer token is required.
+Any signed-in user can read the following fields.
 
-Newly ingested claim observations include the article and version IDs, the source and any configured origin group, the excerpt and its title or body origin, a heuristic reported subject, and any explicit ISO reference dates. Supported measurements include raw text and an exact normalized decimal string with its unit. An absent measurement or date means the rule-based extractor could not identify supported evidence. A legacy claim can return an empty observations array until replay or a later migration.
+| Field | Contents |
+|-------|----------|
+| `claims` | Individual claims with IDs, articles, flag counts, and observations. Older claims can have empty observations until articles are replayed. Historical claim-level verdict and conflict fields remain available. |
+| `groups` | Groups with a stable `id`, `subject`, `metric`, reference `date`, `unit`, and `values`. Each value has a stable `id`, an exact decimal string in `value`, its observations, score, and review history. |
+| `comparisons` | Candidate conflicts between different values backed by independent origins. Each has an `id`, `groupId`, two `valueIds`, `evidence`, `createdAt`, and review `history`. |
+| `corrections` | Later reports from the same origin that changed a comparable value, with `previous` and `current` evidence. |
+| `pending` | Observation IDs where required context is missing or ambiguous. |
 
-Response (200):
-```json
-{
-  "claims": [
-    {
-      "id": "claim-id",
-      "text": "World leaders agreed to cut emissions by 50% by 2030.",
-      "credibilityScore": 0.75,
-      "flagCount": 2,
-      "verdict": "Unverified",
-      "verdictBy": null,
-      "conflicts": ["conflict-claim-id"],
-      "articles": ["article-id"]
-    }
-  ]
-}
-```
+Observations include the raw excerpt, normalized measurements, the source and its configured origin group, and the article and version IDs. Automatic comparison requires a single supported measurement, an explicit ISO reference date, and a matching normalized subject and metric phrase. Paraphrases may require human review. Duplicated origin groups contribute once. Without rated independent evidence the automatic score is `null`. The score exposes `meanReliability` on a 0 to 100 scale, `independentOrigins`, `automatic`, and `effective`. A new verdict overrides the effective score of its value only.
 
 #### Flag Claim
 
 **POST /claims/:id/flag**
 
-Flag a claim as disputed with a reason of 1 to 500 trimmed characters. The current quota is five flags per user on each claim per server-local calendar day. The user-wide UTC quota and duplicate flag prevention are tracked in the bug log.
+Readers and Fact-Checkers can flag a claim once with a trimmed reason of 1 to 500 characters. Each user can flag at most five claims per UTC day across the platform. A duplicate returns 409 and an exhausted quota returns 429. Flag writes require a MongoDB replica set or sharded cluster.
 
-Authentication: Required
+```json
+{ "reason": "Compare this figure with the district register." }
+```
 
-Request Body:
+A successful request returns 200 with `message` and the updated `flagCount`.
+
+#### Get Review Queue
+
+**GET /claim-review/queue?page=1**
+
+Fact-Checker only. Returns `items` and `pagination` with `currentPage`, `totalPages`, and `totalItems`. Items are sorted oldest first, 20 per page. Each item identifies its `type` (flag or comparison), `id`, `storyId`, `storyTitle`, `text`, and `createdAt`. Flag items include `claimId`, oldest pending `reason`, and pending `flagCount`. A comparison leaves the queue after a decision. Flags on a claim that predate its latest value verdict leave the queue.
+
+#### Decide a Candidate Conflict
+
+**POST /claim-review/comparisons/:id**
+
+Fact-Checker only. Decisions are `Confirmed` or `Rejected`. Use review version 0 for a new decision or the latest history version to revise it.
+
 ```json
 {
-  "reason": "Conflicting information from other sources"
+  "storyId": "70a000000000000000000001",
+  "decision": "Rejected",
+  "note": "The reports use different counting methods.",
+  "expectedVersion": 0
 }
 ```
 
-Response (200):
-```json
-{
-  "message": "Claim flagged successfully",
-  "flagCount": 3
-}
-```
+Returns 200 with `review`. A stale version returns 409.
 
-Error (429):
-```json
-{
-  "error": "RateLimitError",
-  "message": "Daily flag limit reached (5 flags per day)"
-}
-```
-
-#### Set Verdict
+#### Publish a Value Verdict
 
 **POST /claims/:id/verdict**
 
-Assign a verdict to a claim. Fact-Checker only.
+Fact-Checker only. Select a value ID whose observations include the specified claim. Verdicts are `Verified` (effective score 100), `Disputed` (40), and `Debunked` (0). An HTTP(S) evidence URL and a trimmed note of 1 to 1000 characters are required.
 
-Authentication: Required (Fact-Checker role)
-
-Request Body:
 ```json
 {
-  "verdict": "True|False|Misleading|Unverified",
-  "notes": "Optional verification details"
+  "valueId": "cc232c8c464cb15c43b12bbaef2d1c04",
+  "verdict": "Verified",
+  "evidenceUrl": "https://example.org/district-register",
+  "note": "The published register confirms this figure.",
+  "expectedVersion": 0
 }
 ```
 
-Response (200):
-```json
-{
-  "claim": {
-    "id": "claim-id",
-    "verdict": "True",
-    "verdictBy": "user-id",
-    "verdictAt": "2025-01-15T10:00:00.000Z"
-  }
-}
-```
+Returns 200 with `valueId` and `review`. Each review includes the decision, version, note, reviewer, and review timestamp. Value verdicts also include the evidence URL. The API keeps earlier versions in the story evidence history. A stale version returns 409.
 
 ---
 
@@ -554,4 +538,3 @@ All errors follow consistent format:
 ## Rate Limiting
 
 - Login and signup share a limit of 20 requests per IP per 15 minutes per server instance. A limited request returns 429 with `Retry-After`.
-- Claim flagging currently limits submissions on the same claim to five per user per server-local calendar day. See [Bug #15](../BUG_LOG.md#bug-15-flag-limit-is-per-claim-instead-of-per-user).

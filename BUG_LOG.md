@@ -224,18 +224,20 @@ The five fixes below passed local verification. Their fixing commit and PR links
 
 The service inserted an article before linking its story and claims. A retry skipped a URL that was already present even when processing had stopped partway through. Article, revision, story and claim changes now commit in one transaction. A failed claim write rolls back the article, and replay can repair legacy rows without revisions. Verified with an injected failure and retry on a temporary replica set. The fixing commit is pending.
 
-## Open items
+## M3 fixes
 
-### Bug #15: Flag limit is per claim instead of per user
+### Bug #15: Flag limit was per claim instead of per user
 
-The controller counts flags on the selected claim using the server's local day. A user can exceed five submissions by flagging multiple claims, and repeated flags on the same claim are still possible. The existing quota test uses one claim. Track a per-user UTC quota and unique flags in M3.
+The flag service stores unique user/claim flags and increments a per-user UTC quota in the same transaction. Tests cover the sixth flag across claims, concurrent submissions, duplicate prevention, and the midnight reset.
 
-### Bug #17: Frontend lint still fails
+Before M3, the controller filtered `claim.flags` by user and server-local day. The new service uses a dated `FlagQuota` row and a unique user/claim index, then creates the flag and increments the claim count transactionally. The previous and updated code are available in the [flag quota fix](https://github.com/alihassann01/News-Intelligence-Platform/commit/58ef9b6).
 
-The M1 lint run reported nine errors and one warning. I4 added StoryCard prop validation, leaving one provider prop validation error and one Fast Refresh warning in AuthContext. The production build passed.
+### Bug #17: Frontend lint failed
+
+The M1 lint run reported nine errors and one warning. I4 added StoryCard prop validation, leaving one provider prop validation error and one Fast Refresh warning in AuthContext. M3 validates the provider props and moves the shared context and hook into their own module. Frontend lint passes without warnings.
 
 ## Summary
 
 - **Total logged:** 17
-- **Fixed or verified locally:** 15
-- **Open:** 2 (#15, #17)
+- **Fixed or verified locally:** 17
+- **Open among logged bugs:** 0

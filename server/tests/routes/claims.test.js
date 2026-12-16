@@ -10,6 +10,7 @@ const Claim = require('../../src/models/Claim');
 const NewsSource = require('../../src/models/NewsSource');
 const User = require('../../src/models/User');
 const generateToken = require('../../src/utils/generateToken');
+const { flagClaim } = require('../../src/services/claimFlagging');
 
 let adminToken;
 let readerToken;
@@ -150,6 +151,19 @@ describe('Claims routes', () => {
       expect(results.map(({ status }) => status).sort()).toEqual([200, 200, 200, 200, 200, 429]);
     });
 
+    it('opens a new quota at UTC midnight while keeping prior flags unique', async () => {
+      const user = await User.findOne({ role: 'Reader' });
+      const targets = await Claim.create(Array.from({ length: 6 }, (_, index) => ({ text: 'UTC claim ' + index, story: storyId })));
+      const before = new Date('2026-12-16T23:59:59.999Z');
+      const after = new Date('2026-12-17T00:00:00.000Z');
+      for (const claim of targets.slice(0, 5)) {
+        await flagClaim(claim.id, user._id, 'Check original report', before);
+      }
+      await expect(flagClaim(targets[5].id, user._id, 'Check original report', before)).rejects.toThrow('Daily flag limit');
+      await expect(flagClaim(targets[5].id, user._id, 'Check original report', after)).resolves.toBe(1);
+      await expect(flagClaim(targets[0].id, user._id, 'Check original report', after)).rejects.toThrow('already flagged');
+    });
+
     it('rejects concurrent repeated flags without counting them twice', async () => {
       const flag = () => request(app).post('/api/claims/' + claimId + '/flag')
         .set('Authorization', 'Bearer ' + readerToken).send({ reason: 'Check original report' });
@@ -242,6 +256,24 @@ describe('Claims routes', () => {
     expect(denied.status).toBe(403);
   });
 
+  it('paginates older flags before newer flags across stories', async () => {
+    const reader = await User.findOne({ role: 'Reader' });
+    const otherStory = await Story.create({ title: 'Another story', firstSeenAt: new Date() });
+    const targets = await Claim.create(Array.from({ length: 21 }, (_, index) => ({
+      text: 'Review item ' + index,
+      story: index % 2 ? storyId : otherStory._id,
+      flagCount: 1,
+      flags: [{ user: reader._id, reason: 'Review the evidence', flaggedAt: new Date(Date.UTC(2025, 0, index + 1)) }]
+    })));
+    const queue = (page) => request(app).get('/api/claim-review/queue').query({ page })
+      .set('Authorization', 'Bearer ' + factCheckerToken);
+    const first = await queue(1);
+    expect(first.body.pagination).toEqual({ currentPage: 1, totalPages: 2, totalItems: 21 });
+    expect(first.body.items.map(({ id }) => id)).toEqual(targets.slice(0, 20).map(({ id }) => id));
+    const second = await queue(2);
+    expect(second.body.items.map(({ id }) => id)).toEqual([targets[20].id]);
+  });
+
   it('removes a rejected candidate from the queue and rejects stale decisions', async () => {
     const rival = await NewsSource.create({
       name: 'Harbor newsroom', type: 'Manual', originGroup: 'Harbor origin'
@@ -259,8 +291,8 @@ describe('Claims routes', () => {
     expect(comparison).toBeDefined();
     const decide = () => request(app).post('/api/claim-review/comparisons/' + comparison.id).set('Authorization', auth)
       .send({ storyId, decision: 'Rejected', note: 'The source used a different reporting basis.', expectedVersion: 0 });
-    expect((await decide()).status).toBe(200);
-    expect((await decide()).status).toBe(409);
+    const decisions = await Promise.all([decide(), decide()]);
+    expect(decisions.map(({ status }) => status).sort()).toEqual([200, 409]);
     const after = await request(app).get('/api/claim-review/queue').set('Authorization', auth);
     expect(after.body.items).toEqual([]);
     const publicEvidence = await request(app).get('/api/stories/' + storyId + '/claims').set('Authorization', 'Bearer ' + readerToken);
