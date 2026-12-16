@@ -37,7 +37,7 @@ npm.cmd ci
 if (-not (Test-Path .env)) { Copy-Item ../.env.example .env }
 ```
 
-Copy the template only when creating a new configuration. Set `MONGODB_URI` and `JWT_SECRET` in `server/.env`, then run `npm.cmd run dev`. The API defaults to port 5000. Ingestion, claim reviews, and notification delivery require a MongoDB replica set or sharded cluster. Atlas deployments already provide a supported topology. For a local replica set named rs0, use mongodb://localhost:27017/news-intelligence?replicaSet=rs0. Check `http://localhost:5000/api/health` for liveness.
+Copy the template only when creating a new configuration. Set `MONGODB_URI` and `JWT_SECRET` in `server/.env`, then run `npm.cmd run dev`. The API defaults to port 5000. Ingestion, claim reviews, and notification delivery require a MongoDB replica set or sharded cluster. Atlas deployments already provide a supported topology. For a local replica set named rs0, use mongodb://localhost:27017/news-intelligence?replicaSet=rs0. Check `http://localhost:5000/api/health` for liveness and `http://localhost:5000/api/ready` for a writable transaction-capable database.
 
 ### Browser origins and authentication
 
@@ -71,6 +71,7 @@ The two-hour default does not shorten tokens issued earlier. If you need to inva
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | GET | `/api/health` | None | Liveness check |
+| GET | `/api/ready` | None | Readiness check for a writable replica set or sharded cluster |
 | POST | `/api/auth/signup` | None | Register as a Reader |
 | POST | `/api/auth/login` | None | Login, returns JWT |
 | GET | `/api/auth/me` | Bearer | Current user profile |
@@ -96,6 +97,29 @@ The two-hour default does not shorten tokens issued earlier. If you need to inva
 | PATCH | `/api/notifications/read-all` | Bearer | Mark all of your notifications read |
 
 See [API documentation](docs/API.md) for request and response details.
+
+## Release verification
+
+Run `npm.cmd test -- --runInBand` and `npm.cmd run bench:release` from `server/`. Run `npm.cmd run lint` and `npm.cmd run build` from `client/`. To reproduce the live check, sign in as a Reader and a Fact-Checker in separate browser profiles. Follow the same story and topic as the Reader, publish an evidence-backed verdict as the Fact-Checker, and confirm the update and single notification in the Reader session.
+
+See the [release report](docs/RELEASE-VERIFICATION.md) for the test table, setup, screenshots, and performance sample.
+
+![Riverside story timeline on a 360 px screen](docs/screenshots/riverside-mobile.png)
+
+## Legacy data rehearsal
+
+From `server/`, point `MONGODB_URI` to a restored copy on a replica set. Keep the API stopped during replay so scheduled ingestion and delivery cannot race with the migration. Preserve a backup before testing any write.
+
+```powershell
+npm.cmd run migrate:legacy
+npm.cmd run migrate:legacy -- --apply --limit 100
+npm.cmd run migrate:legacy -- --apply --limit 100 --after <last-reported-nextAfter>
+npm.cmd run migrate:legacy
+```
+
+The default run scans without creating indexes or writing records. It reports URL aliases, unsupported ratings, inconsistent references and versions, legacy verdict totals, and missing evidence. Resolve blockers on the copy before applying. Resume at the last successful `nextAfter` after an interruption. A final dry run without a cursor checks the entire copy. Compare source and account records, story claim counts, article links, and the timeline before and after.
+
+The migration restores canonical article URLs, missing links, and version-linked evidence from stored article text while keeping existing user, story, article, and claim IDs. Legacy verdicts remain on the original claims. Source ratings remain stored as fractions and are shown on the 0–100 scale where applicable. Historical replay suppresses notifications. For rollback, stop the API, restore the prior application and compatible settings, and restore the verified backup if data recovery is required.
 
 ## M4 following and live notifications
 

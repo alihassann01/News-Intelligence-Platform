@@ -103,14 +103,16 @@ The gate passed in two isolated Chrome profiles against a temporary MongoDB repl
 
 | Work item | Owner | Acceptance |
 | --- | --- | --- |
-| [ ] **R1. Validate migration and recovery** · NFR-05–06 | Ali | Test data changes on a representative copy. Inventory duplicate URLs and incompatible legacy fields before adding indexes. Backfill additive fields in batches with dry-run counts and resumable progress. Preserve user, story and article IDs. Reprocess representative legacy stories and reconcile counts and links. |
-| [ ] **R2. Verify browser UX and release checks** · NFR-01–04, NFR-07 | Ali | Run Jest/Supertest, frontend lint/build, API integration tests and the two-browser demo. Check keyboard, 360 px and desktop views, permissions, reconnect, readiness on a clean setup, and documented performance fixtures. Record actual timings; distinguish external fetch latency from processing time. |
+| [x] **R1. Validate migration and recovery** · NFR-05–06 | Ali | Test data changes on a representative copy. Inventory duplicate URLs and incompatible legacy fields before adding indexes. Backfill additive fields in batches with dry-run counts and resumable progress. Preserve user, story and article IDs. Reprocess representative legacy stories and reconcile counts and links. |
+| [x] **R2. Verify browser UX and release checks** · NFR-01–04, NFR-07 | Ali | Run Jest/Supertest, frontend lint/build, API integration tests and the two-browser demo. Check keyboard, 360 px and desktop views, permissions, reconnect, readiness on a clean setup, and documented performance fixtures. Record actual timings; distinguish external fetch latency from processing time. |
 | [ ] **R3. Finish evidence and handoff** · NFR-08 | Ali | Complete the test table, bug log, before/after refactoring, README/database setup and screenshots compared with the prototype. Include the instructor’s design-tool link, check collaborator access, and record completed contributions and any reviews actually performed. Package the final PDFs, source and setup materials. Tag the accepted release `v1.0`. |
+
+The migration rehearsal and release verification passed. The [release report](../docs/RELEASE-VERIFICATION.md) records the test table, fixture timings, and handoff evidence. The release tag follows acceptance on main. Instructor collaborator access is pending independent verification.
 
 ## Existing data and rollout
 
 1. Add fields and indexes behind existing readers where possible. Read old and new formats during the transition. Use compatibility serializers so the frontend can still render legacy story and claim records.
-2. Carry forward known data. Map source ratings from the existing 0–1 representation to 0–100 once, with an explicit schema version or migration marker. Treat verdicts without established value, evidence, or reviewer provenance as legacy history pending review. Keep the original data available.
+2. Carry forward known data. Keep the existing 0–1 source rating in storage and convert to 0–100 at the display and scoring boundary. Flag out-of-range values during the audit. Keep legacy verdicts on their original claims pending an evidence-backed review.
 3. Reprocess articles from stored input or controlled copies in a separate environment. Check duplicate URLs, relationship counts and links before enforcing uniqueness. Introduce new write paths only after the dry run and rollback verification.
 4. Keep the scheduler and outbox worker disabled during backfill. Enable them after validation so historical imports do not generate follower notifications. For rollback, pause background processing, restore the prior application and compatible config, and use a validated backup if recovery requires data restoration.
 

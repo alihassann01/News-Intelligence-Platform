@@ -1,4 +1,5 @@
 ﻿const express = require('express');
+const mongoose = require('mongoose');
 const { randomUUID } = require('node:crypto');
 const cors = require('cors');
 const allowedOrigins = require('./config/allowedOrigins');
@@ -30,6 +31,21 @@ app.get('/api/health', (req, res) => {
     status: 'ok',
     timestamp: new Date().toISOString()
   });
+});
+
+app.get('/api/ready', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (mongoose.connection.readyState === 1) {
+    try {
+      const hello = await mongoose.connection.db.command({ hello: 1 }, { timeoutMS: 2000 });
+      if (hello.msg === 'isdbgrid' || (hello.setName && hello.isWritablePrimary)) {
+        return res.json({ status: 'ready' });
+      }
+    } catch {
+      // The probe is bounded and never returns driver or connection details.
+    }
+  }
+  return res.status(503).json({ status: 'unavailable' });
 });
 
 // API routes
