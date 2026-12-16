@@ -242,13 +242,13 @@ The M1 lint run reported nine errors and one warning. I4 added StoryCard prop va
 
 **Reproduction.** Store an old article at `https://example.test/report#feed` without a canonical URL. Look up `https://example.test/report` through the normal ingestion lookup. The existing article is missed.
 
-**Fix and verification.** The migration writes the canonical URL on the existing article ID. Before writing, it reports canonical collisions as blockers for operator review. A temporary replica-set test covers the missed lookup, migration, successful lookup of the same ID, and failure to modify a colliding pair.
+**Fix and verification.** The migration writes the canonical URL on the existing article ID. Before writing, it reports canonical collisions as blockers for operator review. A temporary replica-set test covers the missed lookup, migration, successful lookup of the same ID, and failure to modify a colliding pair. [Fixing commit](https://github.com/alihassann01/News-Intelligence-Platform/commit/e47e33c)
 
 ### Bug #19: An unchanged versioned article could not recover missing claim evidence
 
 **Reproduction.** Create an older article with a saved version and no version-linked claim observations. Replaying the same article through ingestion takes the duplicate skip path.
 
-**Fix and verification.** The migration extracts missing observations directly from each stored version and records an evidence schema version. It retains existing observations and legacy claims. The replica-set test verifies that unprocessed versions acquire observations, subsequent runs skip processed versions, and historical replay writes no notification events.
+**Fix and verification.** The migration extracts missing observations directly from each stored version and records an evidence schema version. It retains existing observations and legacy claims. The replica-set test verifies that unprocessed versions acquire observations, subsequent runs skip processed versions, and historical replay writes no notification events. [Fixing commit](https://github.com/alihassann01/News-Intelligence-Platform/commit/e47e33c)
 
 ## Summary
 

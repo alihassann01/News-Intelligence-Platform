@@ -103,9 +103,11 @@ The gate passed in two isolated Chrome profiles against a temporary MongoDB repl
 
 | Work item | Owner | Acceptance |
 | --- | --- | --- |
-| [ ] **R1. Validate migration and recovery** · NFR-05–06 | Ali | Test data changes on a representative copy. Inventory duplicate URLs and incompatible legacy fields before adding indexes. Backfill additive fields in batches with dry-run counts and resumable progress. Preserve user, story and article IDs. Reprocess representative legacy stories and reconcile counts and links. |
-| [ ] **R2. Verify browser UX and release checks** · NFR-01–04, NFR-07 | Ali | Run Jest/Supertest, frontend lint/build, API integration tests and the two-browser demo. Check keyboard, 360 px and desktop views, permissions, reconnect, readiness on a clean setup, and documented performance fixtures. Record actual timings; distinguish external fetch latency from processing time. |
+| [x] **R1. Validate migration and recovery** · NFR-05–06 | Ali | Test data changes on a representative copy. Inventory duplicate URLs and incompatible legacy fields before adding indexes. Backfill additive fields in batches with dry-run counts and resumable progress. Preserve user, story and article IDs. Reprocess representative legacy stories and reconcile counts and links. |
+| [x] **R2. Verify browser UX and release checks** · NFR-01–04, NFR-07 | Ali | Run Jest/Supertest, frontend lint/build, API integration tests and the two-browser demo. Check keyboard, 360 px and desktop views, permissions, reconnect, readiness on a clean setup, and documented performance fixtures. Record actual timings; distinguish external fetch latency from processing time. |
 | [ ] **R3. Finish evidence and handoff** · NFR-08 | Ali | Complete the test table, bug log, before/after refactoring, README/database setup and screenshots compared with the prototype. Include the instructor’s design-tool link, check collaborator access, and record completed contributions and any reviews actually performed. Package the final PDFs, source and setup materials. Tag the accepted release `v1.0`. |
+
+The migration rehearsal and release verification passed. The [release report](../docs/RELEASE-VERIFICATION.md) records the test table, fixture timings, and handoff evidence. The release tag follows acceptance on main. Instructor collaborator access is pending independent verification.
 
 ## Existing data and rollout
 

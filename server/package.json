@@ -9,7 +9,8 @@
     "test": "jest",
     "seed:admin": "node scripts/seedAdmin.js",
     "audit:roles": "node scripts/auditRoles.js",
-    "migrate:legacy": "node scripts/migrateLegacy.js"
+    "migrate:legacy": "node scripts/migrateLegacy.js",
+    "bench:release": "node scripts/benchmarkRelease.js"
   },
   "keywords": [
     "news",

@@ -98,6 +98,14 @@ The two-hour default does not shorten tokens issued earlier. If you need to inva
 
 See [API documentation](docs/API.md) for request and response details.
 
+## Release verification
+
+Run `npm.cmd test -- --runInBand` and `npm.cmd run bench:release` from `server/`. Run `npm.cmd run lint` and `npm.cmd run build` from `client/`. To reproduce the live check, sign in as a Reader and a Fact-Checker in separate browser profiles. Follow the same story and topic as the Reader, publish an evidence-backed verdict as the Fact-Checker, and confirm the update and single notification in the Reader session.
+
+See the [release report](docs/RELEASE-VERIFICATION.md) for the test table, setup, screenshots, and performance sample.
+
+![Riverside story timeline on a 360 px screen](docs/screenshots/riverside-mobile.png)
+
 ## Legacy data rehearsal
 
 From `server/`, point `MONGODB_URI` to a restored copy on a replica set. Keep the API stopped during replay so scheduled ingestion and delivery cannot race with the migration. Preserve a backup before testing any write.
