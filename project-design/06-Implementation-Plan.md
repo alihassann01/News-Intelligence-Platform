@@ -47,7 +47,7 @@ Ali owns all remaining backend, frontend, testing, and release work. Keep the co
 | [ ] **B2. Use one reproducible setup** | Ali | Document the supported Node.js version and local or Atlas MongoDB replica-set setup. Use existing lockfiles with `npm ci`. Keep seed fixtures in a dedicated test/demo database. Keep real credentials out of logs, fixtures and Git. |
 | [ ] **B3. Establish frontend and review baseline** | Ali | Run lint and build. Isolate lint cleanup from feature changes where practical. Define the response shapes for story summaries, claim values, errors and queue pagination. |
 
-M1 implementation is ready for PR review. A1 through A3 are implemented locally. A4 provides a read-only inventory command tested against fixture accounts. Review the deployment database and approved role assignments before rollout. Verification passed 88 backend tests, the production build, and browser checks against the built UI with simulated API responses. Begin M2 after the M1 PR is merged.
+M1 was merged into main in PR #11. A1 through A3 are delivered. A4 provides a read-only inventory command tested against fixture accounts. Review the deployment database and approved role assignments before rollout. Verification passed 88 backend tests, the production build, and browser checks against the built UI with simulated API responses. M2 is in progress on the feature branch. Commit tested batches separately and merge once M2 passes its gate.
 
 ### M1 · Secure the existing workflows
 

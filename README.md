@@ -37,7 +37,7 @@ npm.cmd ci
 if (-not (Test-Path .env)) { Copy-Item ../.env.example .env }
 ```
 
-Copy the template only when creating a new configuration. Set `MONGODB_URI` and `JWT_SECRET` in `server/.env`, then run `npm.cmd run dev`. The API defaults to port 5000. Check `http://localhost:5000/api/health` for liveness.
+Copy the template only when creating a new configuration. Set `MONGODB_URI` and `JWT_SECRET` in `server/.env`, then run `npm.cmd run dev`. The API defaults to port 5000. Ingestion requires a MongoDB replica set or sharded cluster; Atlas deployments already provide a supported topology. For a local replica set named rs0, use mongodb://localhost:27017/news-intelligence?replicaSet=rs0. Check `http://localhost:5000/api/health` for liveness.
 
 ### Browser origins and authentication
 
@@ -89,7 +89,7 @@ See [API documentation](docs/API.md) for request and response details.
 
 ## M1 status and verification
 
-M1 is implemented locally and ready for PR review. Public signup creates a Reader; an Admin can assign roles; verdicts are restricted to Fact-Checkers. Story lists, story details, and story claims require sign-in. Opening a protected story link takes the user through sign-in and returns them to that story.
+M1 was merged into main in PR #11. Public signup creates a Reader; an Admin can assign roles; verdicts are restricted to Fact-Checkers. Story lists, story details, and story claims require sign-in. Opening a protected story link takes the user through sign-in and returns them to that story.
 
 | Check | Command | M1 result |
 |------|---------|-----------|

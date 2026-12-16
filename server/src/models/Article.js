@@ -10,6 +10,15 @@ const articleSchema = new mongoose.Schema({
     required: true,
     unique: true
   },
+  canonicalUrl: {
+    type: String,
+    unique: true,
+    sparse: true
+  },
+  revisionNumber: {
+    type: Number,
+    min: 1
+  },
   content: {
     type: String
   },

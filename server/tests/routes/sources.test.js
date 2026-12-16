@@ -3,6 +3,7 @@ const { connect, disconnect, clear } = require('../db');
 const app = require('../../src/app');
 const User = require('../../src/models/User');
 const generateToken = require('../../src/utils/generateToken');
+const feedTransport = require('../../src/services/feedTransport');
 
 const admin = {
   name: 'Admin User',
@@ -145,6 +146,23 @@ describe('News source routes', () => {
 
       expect(res.status).toBe(401);
     });
+  });
+
+  it('requires a transaction-capable database before pulling a feed', async () => {
+    const created = await request(app).post('/api/sources')
+      .set('Authorization', 'Bearer ' + adminToken).send(validSource);
+    const fetch = jest.spyOn(feedTransport, 'fetchRemoteFeed');
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await request(app).post('/api/sources/' + created.body.source.id + '/ingest')
+        .set('Authorization', 'Bearer ' + adminToken);
+      expect(res.status).toBe(503);
+      expect(res.body.error).toBe('ServiceUnavailableError');
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      fetch.mockRestore();
+      log.mockRestore();
+    }
   });
 
   describe('PATCH /api/sources/:id', () => {

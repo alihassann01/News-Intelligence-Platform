@@ -3,6 +3,9 @@ const { connect, disconnect, clear } = require('../db');
 const app = require('../../src/app');
 const NewsSource = require('../../src/models/NewsSource');
 const Article = require('../../src/models/Article');
+const ArticleVersion = require('../../src/models/ArticleVersion');
+const Claim = require('../../src/models/Claim');
+const Story = require('../../src/models/Story');
 const User = require('../../src/models/User');
 const generateToken = require('../../src/utils/generateToken');
 const feedTransport = require('../../src/services/feedTransport');
@@ -27,7 +30,7 @@ const submitManual = (token, values = {}) => request(app)
   .set('Authorization', 'Bearer ' + token)
   .send({ sourceId: manualSource.id, ...article, ...values });
 
-beforeAll(connect, 300000);
+beforeAll(() => connect({ replicaSet: true }), 300000);
 afterAll(disconnect, 30000);
 afterEach(() => jest.restoreAllMocks());
 beforeEach(async () => {
@@ -117,5 +120,124 @@ describe('Manual import', () => {
     expect(wrongType.status).toBe(400);
     expect(inactive.status).toBe(400);
     expect(await Article.countDocuments()).toBe(0);
+  });
+});
+
+describe('Ingestion recovery and article versions', () => {
+  it('rolls back an interrupted article and saves it on retry', async () => {
+    jest.spyOn(feedTransport, 'fetchRemoteFeed').mockResolvedValue(JSON.stringify({ articles: [article] }));
+    jest.spyOn(Claim.prototype, 'save').mockRejectedValueOnce(new Error('Interrupted claim write'));
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const first = await pullFeed();
+    expect(first.body.summary).toEqual({ saved: 0, skipped: 0, errors: 1, claimsExtracted: 0 });
+    expect(await Article.countDocuments()).toBe(0);
+    expect(await ArticleVersion.countDocuments()).toBe(0);
+    expect(await Story.countDocuments()).toBe(0);
+    expect(await Claim.countDocuments()).toBe(0);
+
+    const retry = await pullFeed();
+    expect(retry.body.summary).toMatchObject({ saved: 1, skipped: 0, errors: 0 });
+    expect(await Article.countDocuments()).toBe(1);
+    expect(await ArticleVersion.countDocuments()).toBe(1);
+    const saved = await Article.findOne({ url: article.url });
+    const story = await Story.findById(saved.story);
+    expect(story.articles.map(String)).toEqual([saved.id]);
+    expect(story.claimCount).toBe(await Claim.countDocuments({ story: story.id }));
+    expect(story.claimCount).toBeGreaterThan(0);
+    expect((await Claim.findOne({ story: story.id })).articleVersion).toBeDefined();
+  });
+
+  it('preserves revisions and ignores older feed copies and URL fragments', async () => {
+    const first = await submitManual(adminToken, { url: article.url + '#initial' });
+    expect(first.status).toBe(201);
+    const unchanged = await submitManual(adminToken, {
+      url: article.url,
+      content: article.content.replaceAll(' ', '  '),
+      publishedDate: '2025-01-10T10:00:00Z'
+    });
+    expect(unchanged.body.summary.skipped).toBe(1);
+
+    const revisedTitle = 'City council confirms 31 homes restored';
+    const revision = await submitManual(adminToken, { title: revisedTitle, content: 'Officials confirmed 31 homes were restored.' });
+    expect(revision.status).toBe(201);
+    const replay = await submitManual(adminToken, { url: article.url + '#replayed' });
+    expect(replay.body.summary.skipped).toBe(1);
+
+    const saved = await Article.findOne({ canonicalUrl: article.url });
+    expect(saved.revisionNumber).toBe(2);
+    expect(saved.title).toBe(revisedTitle);
+    expect(await Article.countDocuments()).toBe(1);
+    const versions = await ArticleVersion.find({ article: saved.id }).sort('number');
+    expect(versions.map(({ title }) => title)).toEqual([article.title, revisedTitle]);
+    expect(new Set(versions.map(({ fingerprint }) => fingerprint)).size).toBe(2);
+    const story = await Story.findById(saved.story);
+    expect(story.articles.map(String)).toEqual([saved.id]);
+    expect(story.claimCount).toBe(await Claim.countDocuments({ story: story.id }));
+  });
+
+  it('finishes a legacy article that already has a reverse story link', async () => {
+    const stored = await Article.create({ ...article, source: manualSource.id });
+    const legacyStory = await Story.create({ title: article.title, articles: [stored.id] });
+
+    const res = await submitManual(adminToken);
+    expect(res.status).toBe(201);
+    expect((await Article.findById(stored.id)).story.toString()).toBe(legacyStory.id);
+    const story = await Story.findById(legacyStory.id);
+    expect(story.articles.map(String)).toEqual([stored.id]);
+    expect(story.claimCount).toBeGreaterThan(0);
+    expect(await Story.countDocuments()).toBe(1);
+    expect(await ArticleVersion.countDocuments({ article: stored.id })).toBe(1);
+  });
+
+  it('rejects overlapping pulls and allows the first worker to finish', async () => {
+    let signalStarted;
+    let releaseFeed;
+    const started = new Promise((resolve) => { signalStarted = resolve; });
+    const feed = new Promise((resolve) => { releaseFeed = resolve; });
+    const fetch = jest.spyOn(feedTransport, 'fetchRemoteFeed').mockImplementation(() => {
+      signalStarted();
+      return feed;
+    });
+
+    const first = pullFeed().then((response) => response);
+    try {
+      await started;
+      const second = await pullFeed();
+      expect(second.status).toBe(409);
+    } finally {
+      releaseFeed(JSON.stringify({ articles: [article] }));
+      expect((await first).status).toBe(200);
+    }
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(await Article.countDocuments()).toBe(1);
+  });
+
+  it('does not duplicate articles when different sources concurrently deliver one canonical URL', async () => {
+    const another = await NewsSource.create({ name: 'Other desk', type: 'Manual' });
+    const [a, b] = await Promise.all([
+      submitManual(adminToken, { url: article.url + '#morning' }),
+      submitManual(adminToken, { sourceId: another.id, url: article.url + '#afternoon' })
+    ]);
+
+    expect([a.status, b.status].sort()).toEqual([200, 201]);
+    expect(await Article.countDocuments({ canonicalUrl: article.url })).toBe(1);
+    expect(await ArticleVersion.countDocuments()).toBe(1);
+    expect(await Story.countDocuments()).toBe(1);
+  });
+
+  it('reclaims an expired source lease and clears it after processing', async () => {
+    await NewsSource.updateOne(
+      { _id: apiSource.id },
+      { $set: { ingestionLease: { token: 'old-worker', expiresAt: new Date(0) } } }
+    );
+    jest.spyOn(feedTransport, 'fetchRemoteFeed').mockResolvedValue(JSON.stringify({ articles: [article] }));
+
+    const res = await pullFeed();
+    expect(res.status).toBe(200);
+    expect(res.body.summary.saved).toBe(1);
+    const source = await NewsSource.findById(apiSource.id).lean();
+    expect(source.ingestionLease).toBeUndefined();
   });
 });

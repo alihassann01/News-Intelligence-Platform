@@ -408,7 +408,9 @@ For `type: "API"`, the source URL must return this JSON structure:
 }
 ```
 
-API and manual articles require a title of up to 300 characters, an HTTP(S) article URL, nonblank text of up to 50,000 characters, and an ISO 8601 publication timestamp with a timezone. The timestamp cannot be in the future. RSS entries may omit a body or publication date. Invalid items in a valid feed increment `summary.errors` while other entries continue to process.
+API and manual articles require a title of up to 300 characters, an HTTP(S) article URL, nonblank text of up to 50,000 characters, and an ISO 8601 publication timestamp with a timezone. The timestamp cannot be in the future. RSS entries may omit a body or publication date. Invalid items in a valid feed increment `summary.errors` while other entries continue to process. Article, revision, story and claim writes for each valid item commit together. Repeating the same content skips it, including when only a URL fragment, date, or whitespace changed. A material title or body change from the original source creates a version and preserves the earlier snapshot. An older, previously stored version is skipped if it appears again. Replaying a legacy article without a version repairs its story and claims when possible.
+
+Ingestion requires a MongoDB replica set or sharded cluster and returns 503 on a standalone database. A concurrent run for the same source returns 409. Failed or interrupted workers release the source lease or leave it to expire before a retry.
 
 Authentication: Required (Admin role)
 
@@ -443,7 +445,7 @@ Authentication: Required (Admin or Fact-Checker role). Supply an existing active
 }
 ```
 
-Returns 201 when saved or 200 when the URL already exists. Both responses include the ingestion `summary`. Returns 400 for invalid input or an inactive or non-Manual source, and 404 for a source that does not exist.
+Returns 201 when a new article or revision is saved or a legacy article is repaired. Returns 200 when the current or a previously stored version is unchanged. Both responses include the ingestion `summary`. Returns 400 for invalid input or an inactive or non-Manual source, and 404 for a source that does not exist.
 
 ### Notifications (planned)
 
@@ -501,6 +503,7 @@ All errors follow consistent format:
 - `429 Too Many Requests` - Rate limit exceeded
 - `500 Internal Server Error` - Unexpected server error
 - `502 Bad Gateway` - External service error
+- `503 Service Unavailable` - Ingestion requires a transaction-capable MongoDB deployment
 
 ---
 

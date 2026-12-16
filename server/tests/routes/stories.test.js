@@ -42,7 +42,7 @@ const seedData = async () => {
 };
 
 describe('Story routes', () => {
-  beforeAll(connect, 300000);
+  beforeAll(() => connect({ replicaSet: true }), 300000);
   afterAll(disconnect, 30000);
   beforeEach(async () => { await clear(); await seedData(); });
 

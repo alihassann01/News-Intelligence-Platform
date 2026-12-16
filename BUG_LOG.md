@@ -136,7 +136,7 @@ userSchema.pre('save', async function () {
 **Date:** December 13, 2026
 **Reported by:** Ali Hassan (audit)
 **Severity:** Medium
-**Status:** OPEN (partial fix in the working tree)
+**Status:** FIXED in M2 (local, awaiting commit)
 
 ### Description
 On every ingest, the same article was being added to its story's `articles` array multiple times. Re-ingesting the same source would cause the array to grow indefinitely.
@@ -144,20 +144,8 @@ On every ingest, the same article was being added to its story's `articles` arra
 ### Root Cause
 `story.articles.includes(article._id)` performs a strict reference (`===`) comparison. Mongoose ObjectIds are objects, so two ObjectIds with the same value are never `===` equal. The check always returned `false`, so the article was always pushed again.
 
-### Fix
-Replaced `.includes()` with `.some()` using string comparison:
-```javascript
-const alreadyLinked = story.articles.some(
-  (id) => id.toString() === article._id.toString()
-);
-if (!alreadyLinked) {
-  story.articles.push(article._id);
-  await story.save();
-}
-```
-
-### Fixed In
-`server/src/services/storyGrouper.js` — post Week 4 audit
+### M2 fix
+Story linking now uses an atomic MongoDB set update keyed by the article ID. Repairing a legacy article preserves its existing story relationship without appending a duplicate. Verified on a temporary replica set.
 
 ---
 
@@ -230,15 +218,17 @@ The five fixes below passed local verification. Their fixing commit and PR links
 | **#13 Expired sessions and direct story links lost the intended page** | The previous client used a request interceptor only and always navigated home after login. | Handle 401 responses for the active session, guard protected routes, and preserve the original story URL through authentication. Browser checks with simulated API responses passed for expiry, redirects and logout. |
 | **#14 Story search interpreted input as a regular expression** | Controller review found user search text sent directly as a MongoDB regex. | Escape punctuation and enforce search and pagination bounds. A regression test distinguishes a title with literal parentheses from similar titles. |
 
+## M2 ingestion fixes
+
+### Bug #16: Retrying ingestion could skip partially processed articles
+
+The service inserted an article before linking its story and claims. A retry skipped a URL that was already present even when processing had stopped partway through. Article, revision, story and claim changes now commit in one transaction. A failed claim write rolls back the article, and replay can repair legacy rows without revisions. Verified with an injected failure and retry on a temporary replica set. The fixing commit is pending.
+
 ## Open items
 
 ### Bug #15: Flag limit is per claim instead of per user
 
 The controller counts flags on the selected claim using the server's local day. A user can exceed five submissions by flagging multiple claims, and repeated flags on the same claim are still possible. The existing quota test uses one claim. Track a per-user UTC quota and unique flags in M3.
-
-### Bug #16: Retrying ingestion can skip partially processed articles
-
-The service inserts the article before linking its story and claims. If a later operation fails, a retry sees the URL and skips the incomplete record. Add durable processing state and retry coverage in M2.
 
 ### Bug #17: Frontend lint still fails
 
@@ -247,5 +237,5 @@ The M1 lint run reported nine errors and one warning. StoryCard lacks prop valid
 ## Summary
 
 - **Total logged:** 17
-- **Fixed or verified locally:** 13
-- **Open:** 4 (#6, #15, #16, #17)
+- **Fixed or verified locally:** 15
+- **Open:** 2 (#15, #17)

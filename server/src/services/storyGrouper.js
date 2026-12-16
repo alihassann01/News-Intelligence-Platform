@@ -33,11 +33,11 @@ const LOOKBACK_DAYS = 7;   // only consider stories updated within the last week
  * Find or create a Story for the given article title.
  * Returns the Story document.
  */
-const findOrCreateStory = async (articleTitle) => {
+const findOrCreateStory = async (articleTitle, session) => {
   const cutoff = new Date(Date.now() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
 
   // Load recent stories and their first article titles for comparison
-  const recentStories = await Story.find({ updatedAt: { $gte: cutoff } })
+  const recentStories = await Story.find({ updatedAt: { $gte: cutoff } }).session(session ?? null)
     .populate({ path: 'articles', select: 'title', options: { limit: 1 } });
 
   for (const story of recentStories) {
@@ -48,34 +48,23 @@ const findOrCreateStory = async (articleTitle) => {
   }
 
   // No match — create a new story
-  return Story.create({
-    title: articleTitle,
-    firstSeenAt: new Date()
-  });
+  return new Story({ title: articleTitle }).save({ session });
 };
 
 /**
  * Group a saved Article into a Story.
  * Updates both the Article and the Story documents.
  */
-const groupArticle = async (article) => {
-  const story = await findOrCreateStory(article.title);
+const groupArticle = async (article, session) => {
+  let story = article.story ? await Story.findById(article.story).session(session ?? null) : null;
+  if (!story) story = await Story.findOne({ articles: article._id }).session(session ?? null);
+  if (!story) story = await findOrCreateStory(article.title, session);
 
-  // Add article to story if not already there
-  const alreadyLinked = story.articles.some(
-    (id) => id.toString() === article._id.toString()
-  );
-  if (!alreadyLinked) {
-    story.articles.push(article._id);
-    await story.save();
-  }
-
-  // Link story back on article
-  if (!article.story) {
+  await Story.updateOne({ _id: story._id }, { $addToSet: { articles: article._id } }, { session });
+  if (!story._id.equals(article.story)) {
     article.story = story._id;
-    await article.save();
+    await article.save({ session });
   }
-
   return story;
 };
 

@@ -4,6 +4,8 @@ const errorResponses = {
   ForbiddenError: [403, 'ForbiddenError'],
   NotFoundError: [404, 'NotFoundError'],
   DuplicateArticleError: [409, 'DuplicateArticleError'],
+  ConflictError: [409, 'ConflictError'],
+  ServiceUnavailableError: [503, 'ServiceUnavailableError'],
   RateLimitError: [429, 'RateLimitError'],
   ExternalServiceError: [502, 'ExternalServiceError', 'Could not load the external news source'],
   CastError: [400, 'ValidationError', 'Invalid request value']

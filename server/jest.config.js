@@ -12,8 +12,6 @@
     '<rootDir>/src/models/Notification.js',
     // Feed fetcher makes real HTTP calls — integration tested via ingest route
     '<rootDir>/src/services/feedFetcher.js',
-    // Ingestion service is integration-level
-    '<rootDir>/src/services/ingestionService.js',
     '<rootDir>/scripts/'
   ],
   coverageThreshold: {

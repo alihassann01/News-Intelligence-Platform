@@ -40,6 +40,20 @@ class ExternalServiceError extends Error {
   }
 }
 
+class ConflictError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'ConflictError';
+  }
+}
+
+class ServiceUnavailableError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'ServiceUnavailableError';
+  }
+}
+
 class RateLimitError extends Error {
   constructor(message = 'Rate limit exceeded') {
     super(message);
@@ -54,5 +68,7 @@ module.exports = {
   NotFoundError,
   DuplicateArticleError,
   ExternalServiceError,
+  ConflictError,
+  ServiceUnavailableError,
   RateLimitError
 };
