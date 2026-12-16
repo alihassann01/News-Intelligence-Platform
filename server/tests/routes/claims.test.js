@@ -299,6 +299,7 @@ describe('Claims routes', () => {
     expect(after.body.items).toEqual([]);
     const publicEvidence = await request(app).get('/api/stories/' + storyId + '/claims').set('Authorization', 'Bearer ' + readerToken);
     expect(publicEvidence.body.comparisons[0].history[0].decision).toBe('Rejected');
+    expect(await OutboxEvent.countDocuments({ type: 'CLAIM_CONFLICT', story: storyId })).toBe(1);
   });
 
 });

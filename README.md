@@ -13,7 +13,7 @@ A full-stack news intelligence system for aggregating articles, tracking evolvin
 | Backend | Node.js + Express + MongoDB (Mongoose) |
 | Auth | JWT (two-hour default) + bcryptjs |
 | Frontend | React 18 + Vite + Tailwind CSS |
-| HTTP Client | axios |
+| HTTP and live updates | axios + Socket.IO |
 | Testing | Jest + Supertest + mongodb-memory-server |
 
 ## Project layout
@@ -37,7 +37,7 @@ npm.cmd ci
 if (-not (Test-Path .env)) { Copy-Item ../.env.example .env }
 ```
 
-Copy the template only when creating a new configuration. Set `MONGODB_URI` and `JWT_SECRET` in `server/.env`, then run `npm.cmd run dev`. The API defaults to port 5000. Ingestion requires a MongoDB replica set or sharded cluster; Atlas deployments already provide a supported topology. For a local replica set named rs0, use mongodb://localhost:27017/news-intelligence?replicaSet=rs0. Check `http://localhost:5000/api/health` for liveness.
+Copy the template only when creating a new configuration. Set `MONGODB_URI` and `JWT_SECRET` in `server/.env`, then run `npm.cmd run dev`. The API defaults to port 5000. Ingestion, claim reviews, and notification delivery require a MongoDB replica set or sharded cluster. Atlas deployments already provide a supported topology. For a local replica set named rs0, use mongodb://localhost:27017/news-intelligence?replicaSet=rs0. Check `http://localhost:5000/api/health` for liveness.
 
 ### Browser origins and authentication
 
@@ -88,8 +88,20 @@ The two-hour default does not shorten tokens issued earlier. If you need to inva
 | GET | `/api/claim-review/queue` | Fact-Checker | List pending flags and candidate conflicts |
 | POST | `/api/claim-review/comparisons/:id` | Fact-Checker | Record a comparison decision |
 | POST | `/api/claims/:id/verdict` | Fact-Checker | Record an evidence-backed verdict on a selected value |
+| GET | `/api/follows` | Reader or Fact-Checker | List your story and topic follows |
+| PUT, DELETE | `/api/follows/:kind/:target` | Reader or Fact-Checker | Follow or unfollow |
+| GET | `/api/notifications` | Bearer | List your notifications |
+| GET | `/api/notifications/unread-count` | Bearer | Get your unread count |
+| PATCH | `/api/notifications/:id/read` | Bearer | Mark one notification read |
+| PATCH | `/api/notifications/read-all` | Bearer | Mark all of your notifications read |
 
 See [API documentation](docs/API.md) for request and response details.
+
+## M4 following and live notifications
+
+- As a Reader or Fact-Checker, open a story and select **Follow story**. To follow a topic, select it in the Stories filter and choose **Follow topic**. Select the same control again to unfollow.
+- Open **Notifications** in the navigation to see new articles, conflicts, and verdicts for your follows. Use the read controls to clear the unread badge, and **Open story** to view an update.
+- Use one API instance for live broadcasts. When using a reverse proxy, route `/socket.io/`, including WebSocket upgrades, to the API. The server's CORS settings also apply to the live connection. If a connection drops, the browser reloads current data on reconnect and refreshes periodically while visible.
 
 ## M3 claim comparison and review
 

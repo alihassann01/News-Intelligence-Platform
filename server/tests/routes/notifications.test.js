@@ -84,3 +84,20 @@ test('real article imports enqueue meaningful story and conflict events without 
   expect(events.map(({ type }) => type).sort()).toEqual(['CLAIM_CONFLICT', 'NEW_STORY', 'STORY_UPDATE']);
   expect(new Set(events.map(({ story }) => String(story))).size).toBe(1);
 });
+
+test('notification pages are private, ordered, and authenticated', async () => {
+  const ids = await Notification.create(Array.from({ length: 21 }, (_, index) => ({
+    type: 'SYSTEM', user: reader._id, message: 'Message ' + index,
+    createdAt: new Date(Date.UTC(2025, 0, index + 1))
+  })));
+  await Notification.create({ type: 'SYSTEM', user: other._id, message: 'Different account' });
+  await request(app).get('/api/notifications').expect(401);
+  const fetchPage = (page) => request(app).get('/api/notifications').query({ page }).set('Authorization', auth());
+  const first = await fetchPage(1);
+  expect(first.body.pagination).toEqual({ currentPage: 1, totalItems: 21, totalPages: 2 });
+  expect(first.body.notifications[0].id).toBe(ids[20].id);
+  expect((await fetchPage(2)).body.notifications.map(({ id }) => id)).toEqual([ids[0].id]);
+  await request(app).patch('/api/notifications/read-all').set('Authorization', auth()).expect(204);
+  expect(await Notification.countDocuments({ user: reader._id, isRead: false })).toBe(0);
+  expect(await Notification.countDocuments({ user: other._id, isRead: false })).toBe(1);
+});

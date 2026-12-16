@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import Navigation from '../components/Navigation';
 import ResourceError from '../components/ResourceError';
+import FollowButton from '../components/FollowButton';
+import { useAuth } from '../context/useAuth';
+import { useLiveUpdates } from '../context/useLiveUpdates';
 import StoryCard from '../components/StoryCard';
 import { getStories } from '../api/stories';
 import { useApiResource } from '../hooks/useApiResource';
@@ -13,7 +16,9 @@ export default function StoryFeed() {
     (signal) => getStories(query.page, query.search, query.topic, signal),
     [query]
   );
-  const { data, error, loading, reload } = useApiResource(load);
+  const { user } = useAuth();
+  const { catchup, feed } = useLiveUpdates();
+  const { data, error, loading, reload } = useApiResource(load, catchup + ':' + feed);
   const { stories = [], topics = [], pagination } = data ?? {};
 
   useEffect(() => {
@@ -49,13 +54,15 @@ export default function StoryFeed() {
           </label>
         </div>
 
-        {loading && <p role="status">Loading stories...</p>}
+        {query.topic && user.role !== 'Admin' && <FollowButton key={query.topic} kind="topic" target={query.topic} />}
+
+        {loading && !data && <p role="status">Loading stories...</p>}
         {!loading && error && <ResourceError message={apiMessage(error, 'Could not load stories.')} onRetry={reload} />}
         {!loading && !error && stories.length === 0 && (
           <p className="text-gray-600">{query.search || query.topic ? 'No stories match these filters.' : 'No stories have been imported yet.'}</p>
         )}
 
-        {!loading && !error && stories.length > 0 && (
+        {!error && stories.length > 0 && (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {stories.map((story) => (

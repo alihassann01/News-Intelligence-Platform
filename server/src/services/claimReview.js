@@ -64,12 +64,12 @@ async function appendReview(fields, expectedVersion) {
   try {
     const row = await mongoose.connection.transaction(async (session) => {
       const review = await new ClaimReview({ ...fields, version: expectedVersion + 1 }).save({ session });
-      if (kind === 'verdict') {
-        const story = await Story.findById(fields.story).select('title topic').session(session).lean();
-        if (!story) throw new NotFoundError('Story not found');
-        await queueStoryEvent({ ...story, topic: story.topic ?? DEFAULT_TOPIC }, 'CLAIM_VERDICT',
-          fields.decision + ' verdict in ' + story.title, session);
-      }
+      const story = await Story.findById(fields.story).select('title topic').session(session).lean();
+      if (!story) throw new NotFoundError('Story not found');
+      const type = kind === 'verdict' ? 'CLAIM_VERDICT' : 'CLAIM_CONFLICT';
+      const subject = kind === 'verdict' ? ' verdict in ' : ' comparison in ';
+      await queueStoryEvent({ ...story, topic: story.topic ?? DEFAULT_TOPIC }, type,
+        fields.decision + subject + story.title, session);
       return review;
     });
     await row.populate('reviewer', 'name');
