@@ -8,6 +8,7 @@ const articleVersionSchema = new mongoose.Schema({
   },
   number: { type: Number, required: true, min: 1 },
   fingerprint: { type: String, required: true },
+  evidenceSchemaVersion: Number,
   title: { type: String, required: true },
   content: String,
   publishedDate: Date

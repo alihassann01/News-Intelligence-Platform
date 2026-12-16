@@ -27,13 +27,14 @@ function findArticle(url, session) {
   }).sort({ canonicalUrl: -1, _id: 1 }).session(session ?? null);
 }
 
-async function linkClaims(article, version, story, observations, session) {
+async function linkClaims(article, version, story, observations, session, existingKeys = new Set()) {
   const existing = await Claim.find({ story: story._id }).session(session);
   let created = 0;
 
   for (const observation of observations) {
     const text = observation.excerpt;
     const excerptKey = canonicalExcerpt(text);
+    if (existingKeys.has(excerptKey)) continue;
     // Reuse exact observations from the same article, including legacy claims.
     let claim = existing.find((candidate) =>
       canonicalExcerpt(candidate.text) === excerptKey && candidate.articles.some((id) => id.equals(article._id))
@@ -56,22 +57,25 @@ async function linkClaims(article, version, story, observations, session) {
   return created;
 }
 
-async function appendVersion(article, input, story, session) {
+async function appendVersion(article, input, story, session, { historical = false } = {}) {
   const { title, content, publishedDate } = input;
   const number = (article.revisionNumber ?? 0) + 1;
   const newStory = number === 1 && story.articles.length === 0;
   const version = await new ArticleVersion({
-    article: article._id, number, title, content, publishedDate, fingerprint: fingerprint(input)
+    article: article._id, number, title, content, publishedDate, fingerprint: fingerprint(input), evidenceSchemaVersion: 1,
+    ...(historical ? { createdAt: article.createdAt ?? article.publishedDate ?? story.firstSeenAt } : {})
   }).save({ session });
   const observations = extractObservations(version);
   let claimsExtracted = 0;
   if (observations.length) {
-    const before = await readEvidence(story._id, session);
+    const before = historical ? null : await readEvidence(story._id, session);
     claimsExtracted = await linkClaims(article, version, story, observations, session);
-    const after = await readEvidence(story._id, session);
-    const existingComparisons = new Set(before.comparisons.map(({ id }) => id));
-    if (after.comparisons.some(({ id }) => !existingComparisons.has(id))) {
-      await queueStoryEvent(story, 'CLAIM_CONFLICT', 'New conflicting reports in ' + story.title, session);
+    if (before) {
+      const after = await readEvidence(story._id, session);
+      const existingComparisons = new Set(before.comparisons.map(({ id }) => id));
+      if (after.comparisons.some(({ id }) => !existingComparisons.has(id))) {
+        await queueStoryEvent(story, 'CLAIM_CONFLICT', 'New conflicting reports in ' + story.title, session);
+      }
     }
   }
   const claimCount = await Claim.countDocuments({ story: story._id }).session(session);
@@ -79,8 +83,10 @@ async function appendVersion(article, input, story, session) {
     $set: { claimCount },
     $max: { lastActivityAt: version.createdAt, ...(publishedDate ? { latestPublishedAt: publishedDate } : {}) }
   }, { session });
-  await queueStoryEvent(story, newStory ? 'NEW_STORY' : 'STORY_UPDATE',
-    (newStory ? 'New story: ' : 'New article or revision in ') + story.title, session);
+  if (!historical) {
+    await queueStoryEvent(story, newStory ? 'NEW_STORY' : 'STORY_UPDATE',
+      (newStory ? 'New story: ' : 'New article or revision in ') + story.title, session);
+  }
   article.set({ title, content, publishedDate, revisionNumber: number });
   await article.save({ session });
   return claimsExtracted;
@@ -113,4 +119,25 @@ async function persistArticle(source, input, session) {
   return created + await appendVersion(article, input, story, session);
 }
 
-module.exports = { findArticle, persistArticle };
+async function backfillArticle(id, session) {
+  const article = await Article.findById(id).session(session);
+  const story = await groupArticle(article, session);
+  article.canonicalUrl = getCanonicalUrl(article.url);
+
+  if (!article.revisionNumber) {
+    await appendVersion(article, article, story, session, { historical: true });
+  } else {
+    const versions = await ArticleVersion.find({ article: id, evidenceSchemaVersion: { $ne: 1 } })
+      .sort({ number: 1 }).session(session);
+    for (const version of versions) {
+      const existingKeys = new Set(await ClaimObservation.distinct('excerptKey', { articleVersion: version._id }).session(session));
+      await linkClaims(article, version, story, extractObservations(version), session, existingKeys);
+      await ArticleVersion.updateOne({ _id: version._id }, { $set: { evidenceSchemaVersion: 1 } }, { session });
+    }
+    const claimCount = await Claim.countDocuments({ story: story._id }).session(session);
+    await Story.updateOne({ _id: story._id }, { $set: { claimCount } }, { session });
+    await article.save({ session });
+  }
+}
+
+module.exports = { getCanonicalUrl, findArticle, persistArticle, backfillArticle };

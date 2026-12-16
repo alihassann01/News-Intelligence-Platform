@@ -110,7 +110,7 @@ The gate passed in two isolated Chrome profiles against a temporary MongoDB repl
 ## Existing data and rollout
 
 1. Add fields and indexes behind existing readers where possible. Read old and new formats during the transition. Use compatibility serializers so the frontend can still render legacy story and claim records.
-2. Carry forward known data. Map source ratings from the existing 0–1 representation to 0–100 once, with an explicit schema version or migration marker. Treat verdicts without established value, evidence, or reviewer provenance as legacy history pending review. Keep the original data available.
+2. Carry forward known data. Keep the existing 0–1 source rating in storage and convert to 0–100 at the display and scoring boundary. Flag out-of-range values during the audit. Keep legacy verdicts on their original claims pending an evidence-backed review.
 3. Reprocess articles from stored input or controlled copies in a separate environment. Check duplicate URLs, relationship counts and links before enforcing uniqueness. Introduce new write paths only after the dry run and rollback verification.
 4. Keep the scheduler and outbox worker disabled during backfill. Enable them after validation so historical imports do not generate follower notifications. For rollback, pause background processing, restore the prior application and compatible config, and use a validated backup if recovery requires data restoration.
 

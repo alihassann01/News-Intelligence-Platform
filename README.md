@@ -97,6 +97,21 @@ The two-hour default does not shorten tokens issued earlier. If you need to inva
 
 See [API documentation](docs/API.md) for request and response details.
 
+## Legacy data rehearsal
+
+From `server/`, point `MONGODB_URI` to a restored copy on a replica set. Keep the API stopped during replay so scheduled ingestion and delivery cannot race with the migration. Preserve a backup before testing any write.
+
+```powershell
+npm.cmd run migrate:legacy
+npm.cmd run migrate:legacy -- --apply --limit 100
+npm.cmd run migrate:legacy -- --apply --limit 100 --after <last-reported-nextAfter>
+npm.cmd run migrate:legacy
+```
+
+The default run scans without creating indexes or writing records. It reports URL aliases, unsupported ratings, inconsistent references and versions, legacy verdict totals, and missing evidence. Resolve blockers on the copy before applying. Resume at the last successful `nextAfter` after an interruption. A final dry run without a cursor checks the entire copy. Compare source and account records, story claim counts, article links, and the timeline before and after.
+
+The migration restores canonical article URLs, missing links, and version-linked evidence from stored article text while keeping existing user, story, article, and claim IDs. Legacy verdicts remain on the original claims. Source ratings remain stored as fractions and are shown on the 0–100 scale where applicable. Historical replay suppresses notifications. For rollback, stop the API, restore the prior application and compatible settings, and restore the verified backup if data recovery is required.
+
 ## M4 following and live notifications
 
 - As a Reader or Fact-Checker, open a story and select **Follow story**. To follow a topic, select it in the Stories filter and choose **Follow topic**. Select the same control again to unfollow.
