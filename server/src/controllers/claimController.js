@@ -2,9 +2,10 @@ const Claim = require('../models/Claim');
 const { readEvidence } = require('../services/storyEvidence');
 const { readBody } = require('../middleware/validateRequest');
 const Story = require('../models/Story');
-const { NotFoundError, ValidationError, RateLimitError } = require('../utils/errors');
-
-const FLAG_DAILY_LIMIT = 5;
+const { NotFoundError, ValidationError } = require('../utils/errors');
+const { flagClaim } = require('../services/claimFlagging');
+const { verdictScores, isTarget, reviewEvidence, recordVerdict } = require('../services/claimReview');
+const parseHttpUrl = require('../utils/parseHttpUrl');
 
 // GET /api/stories/:id/claims
 exports.getStoryClaims = async (req, res, next) => {
@@ -12,10 +13,11 @@ exports.getStoryClaims = async (req, res, next) => {
     const story = await Story.findById(req.params.id);
     if (!story) throw new NotFoundError('Story not found');
 
-    const [claims, evidence] = await Promise.all([
+    const [claims, rawEvidence] = await Promise.all([
       Claim.find({ story: story._id }).populate('verdictBy', 'name').sort({ createdAt: -1 }),
       readEvidence(story._id)
     ]);
+    const evidence = await reviewEvidence(story._id, rawEvidence);
     const observationsByClaim = new Map();
     for (const observation of evidence.observations) {
       const entries = observationsByClaim.get(observation.claimId) ?? [];
@@ -43,80 +45,31 @@ exports.getStoryClaims = async (req, res, next) => {
   }
 };
 
-// POST /api/claims/:id/flag  (Reader — authenticated)
-exports.flagClaim = async (req, res, next) => {
-  try {
-    const { reason } = readBody(req);
-    if (typeof reason !== 'string' || !reason.trim() || reason.trim().length > 500) {
-      throw new ValidationError('Reason must contain 1 to 500 characters');
-    }
-
-    const claim = await Claim.findById(req.params.id);
-    if (!claim) throw new NotFoundError('Claim not found');
-
-    // Rate limit: max FLAG_DAILY_LIMIT flags per user per day
-    const since = new Date();
-    since.setHours(0, 0, 0, 0);
-
-    // We track flags on the claim document itself — a lightweight approach.
-    // For a full audit trail you'd use a separate FlagEvent collection.
-    const userFlagsToday = claim.flags
-      ? claim.flags.filter(
-          (f) =>
-            f.user.toString() === req.user._id.toString() &&
-            new Date(f.flaggedAt) >= since
-        ).length
-      : 0;
-
-    if (userFlagsToday >= FLAG_DAILY_LIMIT) {
-      throw new RateLimitError(`Daily flag limit reached (${FLAG_DAILY_LIMIT} flags per day)`);
-    }
-
-    claim.flagCount += 1;
-    if (!claim.flags) claim.flags = [];
-    claim.flags.push({ user: req.user._id, flaggedAt: new Date(), reason: reason.trim() });
-    await claim.save();
-
-    res.status(200).json({ message: 'Claim flagged successfully', flagCount: claim.flagCount });
-  } catch (err) {
-    next(err);
+exports.flagClaim = async (req, res) => {
+  const { reason } = readBody(req);
+  if (typeof reason !== 'string' || !reason.trim() || reason.trim().length > 500) {
+    throw new ValidationError('Reason must contain 1 to 500 characters');
   }
+
+  const flagCount = await flagClaim(req.params.id, req.user._id, reason.trim());
+  res.json({ message: 'Claim flagged successfully', flagCount });
 };
 
-// POST /api/claims/:id/verdict  (Fact-Checker)
-exports.setVerdict = async (req, res, next) => {
-  try {
-    const { verdict, notes } = readBody(req);
-    if (notes !== undefined && (typeof notes !== 'string' || notes.length > 1000)) {
-      throw new ValidationError('Notes must be a string with at most 1000 characters');
-    }
-    const VALID_VERDICTS = ['True', 'False', 'Misleading', 'Unverified'];
-
-    if (!verdict || !VALID_VERDICTS.includes(verdict)) {
-      throw new ValidationError(`Verdict must be one of: ${VALID_VERDICTS.join(', ')}`);
-    }
-
-    const claim = await Claim.findByIdAndUpdate(
-      req.params.id,
-      {
-        verdict,
-        verdictBy: req.user._id,
-        ...(notes ? { verdictNotes: notes } : {})
-      },
-      { returnDocument: 'after', runValidators: true }
-    );
-
-    if (!claim) throw new NotFoundError('Claim not found');
-
-    res.status(200).json({
-      claim: {
-        id: claim._id.toString(),
-        verdict: claim.verdict,
-        verdictBy: req.user._id.toString(),
-        verdictAt: claim.updatedAt
-      }
-    });
-  } catch (err) {
-    next(err);
+exports.setVerdict = async (req, res) => {
+  const { valueId, verdict, note, evidenceUrl, expectedVersion } = readBody(req);
+  if (typeof verdict !== 'string' || !Object.hasOwn(verdictScores, verdict)) {
+    throw new ValidationError('Verdict must be Verified, Disputed, or Debunked');
   }
+  if (!isTarget(valueId) || !Number.isSafeInteger(expectedVersion) || expectedVersion < 0) {
+    throw new ValidationError('A value ID and its current review version are required');
+  }
+  if (typeof note !== 'string' || !note.trim() || note.trim().length > 1000 || !parseHttpUrl(evidenceUrl)) {
+    throw new ValidationError('Provide an HTTP or HTTPS evidence URL and a note of 1 to 1000 characters');
+  }
+
+  const review = await recordVerdict({
+    claimId: req.params.id, valueId, decision: verdict, note: note.trim(), evidenceUrl: evidenceUrl.trim(),
+    reviewer: req.user._id, expectedVersion
+  });
+  res.json({ valueId, review });
 };
