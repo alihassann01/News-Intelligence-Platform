@@ -6,7 +6,6 @@ const ClaimObservation = require('../models/ClaimObservation');
 const Story = require('../models/Story');
 const { groupArticle } = require('./storyGrouper');
 const { extractObservations, canonicalExcerpt } = require('./claimExtractor');
-const { findConflicts } = require('./conflictDetector');
 
 function getCanonicalUrl(input) {
   const parsed = new URL(input);
@@ -37,16 +36,9 @@ async function linkClaims(article, version, story, session) {
     let claim = existing.find((candidate) =>
       canonicalExcerpt(candidate.text) === excerptKey && candidate.articles.some((id) => id.equals(article._id))
     );
-    const candidates = claim ? existing.filter((candidate) => !candidate._id.equals(claim._id)) : existing;
-    const conflicts = findConflicts(text, candidates);
-
-    if (claim) {
-      if (conflicts.length) {
-        await Claim.updateOne({ _id: claim._id }, { $addToSet: { conflicts: { $each: conflicts } } }, { session });
-      }
-    } else {
+    if (!claim) {
       claim = await new Claim({
-        text, story: story._id, articles: [article._id], articleVersion: version._id, conflicts
+        text, story: story._id, articles: [article._id], articleVersion: version._id
       }).save({ session });
       existing.push(claim);
       created++;
@@ -57,13 +49,6 @@ async function linkClaims(article, version, story, session) {
       articleVersion: version._id, source: article.source
     }).save({ session });
 
-    if (conflicts.length) {
-      await Claim.updateMany(
-        { _id: { $in: conflicts } },
-        { $addToSet: { conflicts: claim._id } },
-        { session }
-      );
-    }
   }
 
   return created;

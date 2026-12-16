@@ -1,5 +1,5 @@
 const Claim = require('../models/Claim');
-const ClaimObservation = require('../models/ClaimObservation');
+const { readEvidence } = require('../services/storyEvidence');
 const { readBody } = require('../middleware/validateRequest');
 const Story = require('../models/Story');
 const { NotFoundError, ValidationError, RateLimitError } = require('../utils/errors');
@@ -12,36 +12,20 @@ exports.getStoryClaims = async (req, res, next) => {
     const story = await Story.findById(req.params.id);
     if (!story) throw new NotFoundError('Story not found');
 
-    const [claims, observations] = await Promise.all([
+    const [claims, evidence] = await Promise.all([
       Claim.find({ story: story._id }).populate('verdictBy', 'name').sort({ createdAt: -1 }),
-      ClaimObservation.find({ story: story._id })
-        .select('claim article articleVersion source excerpt origin entity measurements referenceDates')
-        .populate('source', 'name originGroup')
-        .sort({ createdAt: 1, _id: 1 }).lean()
+      readEvidence(story._id)
     ]);
     const observationsByClaim = new Map();
-    for (const observation of observations) {
-      const key = String(observation.claim);
-      const entries = observationsByClaim.get(key) ?? [];
-      entries.push({
-        id: String(observation._id),
-        articleId: String(observation.article),
-        articleVersionId: String(observation.articleVersion),
-        source: observation.source ? {
-          id: String(observation.source._id),
-          name: observation.source.name,
-          originGroup: observation.source.originGroup ?? null
-        } : null,
-        excerpt: observation.excerpt,
-        origin: observation.origin,
-        entity: observation.entity,
-        measurements: observation.measurements,
-        referenceDates: observation.referenceDates
-      });
-      observationsByClaim.set(key, entries);
+    for (const observation of evidence.observations) {
+      const entries = observationsByClaim.get(observation.claimId) ?? [];
+      entries.push(observation);
+      observationsByClaim.set(observation.claimId, entries);
     }
 
+    const { groups, comparisons, corrections, pending } = evidence;
     res.status(200).json({
+      groups, comparisons, corrections, pending,
       claims: claims.map((c) => ({
         id: c._id.toString(),
         text: c.text,
