@@ -17,7 +17,7 @@ The previous schedule for Weeks 5 and 6 is superseded by the [implementation pla
 
 | Milestone | Work | Status |
 |-----------|------|--------|
-| M2 | RSS, JSON and manual adapters and retry-safe ingestion committed. Story clustering, activity ordering, topic filtering, and linked revision timeline verified locally with 123 passing backend tests. | I3 ready to commit on feat/m2-rss-source-adapter. Next is I4 frontend integration; merge after all M2 batches pass. |
+| M2 | RSS, JSON and manual adapters and retry-safe ingestion committed. Story clustering and timelines committed. I4 adds topic filtering, linked revisions, Admin source management and ingestion feedback, and role-protected manual imports. The production build and a browser walkthrough against a temporary MongoDB replica set passed; 124 backend tests passed. | I4 ready to commit on feat/m2-rss-source-adapter. Next is I5 scheduled ingestion and persistent run outcomes. Merge after all M2 batches pass. |
 | M3 | Claim comparison, scoring, flag quota and evidence-backed review | Planned |
 | M4 | Following, notifications and live updates | Planned |
 | M5 | Migration checks, release verification and submission | Planned |

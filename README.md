@@ -87,6 +87,13 @@ The two-hour default does not shorten tokens issued earlier. If you need to inva
 
 See [API documentation](docs/API.md) for request and response details.
 
+## M2 workflow in this branch
+
+- Open `/stories` to browse by activity, filter by topic, or view linked article versions.
+- Admins can open `/admin/sources` to create sources, edit credibility ratings and origin groups, and check the result of a manual ingestion run.
+- Admins and Fact-Checkers can open `/articles/import` to submit an article using an active Manual source. An Admin creates and activates Manual sources in the source manager.
+- Scheduled ingestion and persistent run history remain part of I5.
+
 ## M1 status and verification
 
 M1 was merged into main in PR #11. Public signup creates a Reader; an Admin can assign roles; verdicts are restricted to Fact-Checkers. Story lists, story details, and story claims require sign-in. Opening a protected story link takes the user through sign-in and returns them to that story.

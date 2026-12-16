@@ -13,13 +13,13 @@ export default function Navigation() {
   return (
     <nav className="bg-blue-600 text-white">
       <div className="container mx-auto px-4">
-        <div className="flex items-center justify-between h-16">
+        <div className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div className="flex items-center">
             <Link to="/" className="text-xl font-bold hover:text-blue-200 transition-colors">
               News Intelligence Platform
             </Link>
           </div>
-          <div className="flex items-center space-x-4">
+          <div className="flex flex-wrap items-center gap-1">
             <Link
               to="/"
               className="px-3 py-2 rounded-md hover:bg-blue-700 transition-colors"
@@ -39,6 +39,13 @@ export default function Navigation() {
               >
                 Fact Check
               </Link>
+            )}
+
+            {user?.role === 'Admin' && (
+              <Link to="/admin/sources" className="rounded px-3 py-2 hover:bg-blue-700">Sources</Link>
+            )}
+            {['Admin', 'Fact-Checker'].includes(user?.role) && (
+              <Link to="/articles/import" className="rounded px-3 py-2 hover:bg-blue-700">Import article</Link>
             )}
 
             {user ? (

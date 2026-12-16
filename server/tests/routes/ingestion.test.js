@@ -72,6 +72,21 @@ describe('JSON source ingestion', () => {
 });
 
 describe('Manual import', () => {
+  it('lists only active manual sources and only exposes their name and ID', async () => {
+    await NewsSource.create({ name: 'Inactive desk', type: 'Manual', isActive: false });
+    const reader = await User.create({ name: 'Reader', email: 'reader@t.com', password: 'Password123', role: 'Reader' });
+    const listSources = (token) => request(app).get('/api/articles/import-sources')
+      .set('Authorization', 'Bearer ' + token);
+
+    const allowed = await Promise.all([listSources(adminToken), listSources(factCheckerToken)]);
+    for (const res of allowed) {
+      expect(res.status).toBe(200);
+      expect(res.body.sources).toEqual([{ id: manualSource.id, name: manualSource.name }]);
+    }
+    expect((await listSources(generateToken(reader.id, reader.role))).status).toBe(403);
+    expect((await request(app).get('/api/articles/import-sources')).status).toBe(401);
+  });
+
   it('lets a Fact-Checker import and an Admin safely repeat the import without a network request', async () => {
     const fetchFeed = jest.spyOn(feedTransport, 'fetchRemoteFeed');
     const created = await submitManual(factCheckerToken);

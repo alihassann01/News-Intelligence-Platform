@@ -232,7 +232,7 @@ The controller counts flags on the selected claim using the server's local day. 
 
 ### Bug #17: Frontend lint still fails
 
-The M1 lint run reported nine errors and one warning. StoryCard lacks prop validation, and AuthContext still has a provider prop validation error and a Fast Refresh warning. The production build passed.
+The M1 lint run reported nine errors and one warning. I4 added StoryCard prop validation, leaving one provider prop validation error and one Fast Refresh warning in AuthContext. The production build passed.
 
 ## Summary
 

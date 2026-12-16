@@ -1,31 +1,33 @@
 import { Link } from 'react-router-dom';
+import PropTypes from 'prop-types';
+import { formatDateTime } from '../utils/presentation';
 
-function formatRelativeDate(dateStr) {
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d ago`;
-  return new Date(dateStr).toLocaleDateString();
-}
+export default function StoryCard({ story, topicLabel }) {
+  const { id, title, lastActivityAt, firstSeenAt, articleCount, claimCount } = story;
 
-export default function StoryCard({ story }) {
   return (
-    <div className="border rounded-lg p-5 hover:shadow-md transition-shadow bg-white">
-      <Link to={`/stories/${story.id}`}>
-        <h2 className="text-lg font-semibold text-blue-700 hover:underline leading-snug mb-2">
-          {story.title}
-        </h2>
-      </Link>
-      <p className="text-sm text-gray-500 mb-3">
-        First seen {formatRelativeDate(story.firstSeenAt)}
-      </p>
-      <div className="flex gap-4 text-sm text-gray-600">
-        <span>📰 {story.articleCount} article{story.articleCount !== 1 ? 's' : ''}</span>
-        <span>🔍 {story.claimCount} claim{story.claimCount !== 1 ? 's' : ''}</span>
+    <article className="rounded-lg border bg-white p-5">
+      {topicLabel && <p className="mb-1 text-sm font-medium text-gray-600">{topicLabel}</p>}
+      <h2 className="mb-2 text-lg font-semibold leading-snug">
+        <Link to={'/stories/' + id} className="text-blue-700 hover:underline">{title}</Link>
+      </h2>
+      <p className="mb-3 text-sm text-gray-600">Updated {formatDateTime(lastActivityAt ?? firstSeenAt)}</p>
+      <div className="flex flex-wrap gap-4 text-sm text-gray-600">
+        <span>{articleCount} article{articleCount !== 1 ? 's' : ''}</span>
+        <span>{claimCount} claim{claimCount !== 1 ? 's' : ''}</span>
       </div>
-    </div>
+    </article>
   );
 }
+
+StoryCard.propTypes = {
+  story: PropTypes.shape({
+    id: PropTypes.string.isRequired,
+    title: PropTypes.string.isRequired,
+    lastActivityAt: PropTypes.string,
+    firstSeenAt: PropTypes.string,
+    articleCount: PropTypes.number.isRequired,
+    claimCount: PropTypes.number.isRequired,
+  }).isRequired,
+  topicLabel: PropTypes.string,
+};

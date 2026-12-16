@@ -50,9 +50,11 @@ On Windows PowerShell, use `npm.cmd` if the execution policy blocks `npm.ps1`. O
 | `/login` | Public | Signs in and returns to a previously requested protected page when applicable |
 | `/signup` | Public | Creates a Reader account |
 | `/profile` | Signed in | Shows account information and logout |
-| `/stories` | Signed in | Lists, searches, and paginates stories |
-| `/stories/:id` | Signed in | Shows a story and its source articles |
+| `/stories` | Signed in | Lists stories by recent activity with search, topic filters, and pagination |
+| `/stories/:id` | Signed in | Shows reports and linked source revisions in order |
 | `/fact-check` | Fact-Checker | Protected dashboard placeholder in this checkout |
+| `/admin/sources` | Admin | Configures sources and shows the outcome of manual ingestion runs |
+| `/articles/import` | Admin or Fact-Checker | Imports an article through an active Manual source |
 
 ## Project Structure
 

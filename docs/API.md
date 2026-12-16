@@ -455,6 +455,10 @@ Response (200):
 
 ### Manual Article Import
 
+**GET /articles/import-sources**
+
+Authentication: Required (Admin or Fact-Checker role). Returns the ID and name of each active Manual source for use in the import form. An empty `sources` array means an Admin needs to activate a Manual source.
+
 **POST /articles/import**
 
 Authentication: Required (Admin or Fact-Checker role). Supply an existing active source of type `Manual`. Import uses the same article processing as RSS and JSON, without fetching the article URL.
