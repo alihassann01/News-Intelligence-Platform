@@ -245,6 +245,8 @@ Response (200):
 
 Retrieve all claims for a story. A valid Bearer token is required.
 
+Newly ingested claim observations include the article and version IDs, the source and any configured origin group, the excerpt and its title or body origin, a heuristic reported subject, and any explicit ISO reference dates. Supported measurements include raw text and an exact normalized decimal string with its unit. An absent measurement or date means the rule-based extractor could not identify supported evidence. A legacy claim can return an empty observations array until replay or a later migration.
+
 Response (200):
 ```json
 {

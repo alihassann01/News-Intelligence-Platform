@@ -1,4 +1,4 @@
-const { extractClaims } = require('../../src/services/claimExtractor');
+const { extractClaims, extractObservations } = require('../../src/services/claimExtractor');
 
 describe('claimExtractor', () => {
   it('extracts claims containing percentages', () => {
@@ -20,7 +20,7 @@ describe('claimExtractor', () => {
     expect(claims.length).toBeGreaterThan(0);
   });
 
-  it('returns no more than 5 claims', () => {
+  it('returns no more than 20 observations', () => {
     const article = {
       title: 'Major report released',
       content: Array.from({ length: 20 }, (_, i) =>
@@ -28,7 +28,7 @@ describe('claimExtractor', () => {
       ).join(' ')
     };
     const claims = extractClaims(article);
-    expect(claims.length).toBeLessThanOrEqual(5);
+    expect(claims).toHaveLength(20);
   });
 
   it('returns empty array for content with no extractable claims', () => {
@@ -43,5 +43,43 @@ describe('claimExtractor', () => {
     const claims = extractClaims(article);
     const unique = new Set(claims);
     expect(unique.size).toBe(claims.length);
+  });
+});
+
+describe('sourced observations', () => {
+  it('retains title and body excerpts, normalizes quantities, and preserves explicit dates', () => {
+    const reports = extractObservations({
+      title: 'Riverside officials confirm 24 households were evacuated',
+      content: '<p>City engineers reported measuring 1.25 km on 2025-01-10.</p><p>Survey staff reported measuring 1,250 metres.</p>'
+    });
+    expect(reports[0]).toMatchObject({
+      origin: 'title', entity: 'Riverside officials', measurements: [{ raw: '24 households', value: '24', unit: 'households' }]
+    });
+    expect(reports.slice(1).map(({ measurements }) => measurements[0].value)).toEqual(['1250', '1250']);
+    expect(reports[1].referenceDates).toEqual(['2025-01-10']);
+    expect(reports[1].excerpt).toContain('1.25 km');
+    expect(reports[1].excerpt).not.toContain('<p>');
+  });
+
+  it('does not invent measurements from dates or accept impossible reference dates', () => {
+    const [report] = extractObservations({
+      title: 'Local officials reported six delays on 2025-02-30'
+    });
+    expect(report.referenceDates).toEqual([]);
+    expect(report.measurements).toEqual([]);
+  });
+
+  it('does not treat a range endpoint or a broken thousands separator as a precise value', () => {
+    const reports = extractObservations({
+      title: 'Officials reported 20 to 30 households were affected',
+      content: 'Engineers reported 2-4 km of roadwork. The report confirmed 1,50 homes were inspected.'
+    });
+    expect(reports).toHaveLength(3);
+    expect(reports.every(({ measurements }) => measurements.length === 0)).toBe(true);
+  });
+
+  it('does not round exact decimal values during unit normalisation', () => {
+    const [report] = extractObservations({ title: 'Engineers reported 1.001 km of roadwork' });
+    expect(report.measurements[0]).toMatchObject({ value: '1001', unit: 'metres' });
   });
 });

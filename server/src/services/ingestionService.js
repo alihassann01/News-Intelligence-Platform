@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Article = require('../models/Article');
 const ArticleVersion = require('../models/ArticleVersion');
 const Claim = require('../models/Claim');
+const ClaimObservation = require('../models/ClaimObservation');
 const Story = require('../models/Story');
 const NewsSource = require('../models/NewsSource');
 const IngestionRun = require('../models/IngestionRun');
@@ -27,7 +28,7 @@ async function prepareStorage() {
     throw new ServiceUnavailableError('Article ingestion requires a MongoDB replica set or sharded cluster');
   }
   // Ensure collections and uniqueness indexes exist before the first transaction.
-  await Promise.all([Article.init(), ArticleVersion.init(), Claim.init(), Story.init(), IngestionRun.init(), prepareStoryAssignment()]);
+  await Promise.all([Article.init(), ArticleVersion.init(), Claim.init(), ClaimObservation.init(), Story.init(), IngestionRun.init(), prepareStoryAssignment()]);
 }
 
 async function saveArticle(source, token, input, runId) {

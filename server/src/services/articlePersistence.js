@@ -2,9 +2,10 @@ const { createHash } = require('node:crypto');
 const Article = require('../models/Article');
 const ArticleVersion = require('../models/ArticleVersion');
 const Claim = require('../models/Claim');
+const ClaimObservation = require('../models/ClaimObservation');
 const Story = require('../models/Story');
 const { groupArticle } = require('./storyGrouper');
-const { extractClaims } = require('./claimExtractor');
+const { extractObservations, canonicalExcerpt } = require('./claimExtractor');
 const { findConflicts } = require('./conflictDetector');
 
 function getCanonicalUrl(input) {
@@ -29,10 +30,12 @@ async function linkClaims(article, version, story, session) {
   const existing = await Claim.find({ story: story._id }).session(session);
   let created = 0;
 
-  for (const text of extractClaims(version)) {
+  for (const observation of extractObservations(version)) {
+    const text = observation.excerpt;
+    const excerptKey = canonicalExcerpt(text);
     // Reuse exact observations from the same article, including legacy claims.
     let claim = existing.find((candidate) =>
-      candidate.text === text && candidate.articles.some((id) => id.equals(article._id))
+      canonicalExcerpt(candidate.text) === excerptKey && candidate.articles.some((id) => id.equals(article._id))
     );
     const candidates = claim ? existing.filter((candidate) => !candidate._id.equals(claim._id)) : existing;
     const conflicts = findConflicts(text, candidates);
@@ -48,6 +51,11 @@ async function linkClaims(article, version, story, session) {
       existing.push(claim);
       created++;
     }
+
+    await new ClaimObservation({
+      ...observation, excerptKey, claim: claim._id, story: story._id, article: article._id,
+      articleVersion: version._id, source: article.source
+    }).save({ session });
 
     if (conflicts.length) {
       await Claim.updateMany(
