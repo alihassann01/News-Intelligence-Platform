@@ -6,6 +6,7 @@ const authRoutes = require('./routes/authRoutes');
 const sourceRoutes = require('./routes/sourceRoutes');
 const storyRoutes = require('./routes/storyRoutes');
 const claimRoutes = require('./routes/claimRoutes');
+const claimReviewRoutes = require('./routes/claimReviewRoutes');
 const articleRoutes = require('./routes/articleRoutes');
 const operationsRoutes = require('./routes/operationsRoutes');
 
@@ -40,6 +41,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/sources', sourceRoutes);
 app.use('/api/stories', storyRoutes);
 app.use('/api/claims', claimRoutes);
+app.use('/api/claim-review', claimReviewRoutes);
 app.use('/api/articles', articleRoutes);
 app.use('/api', operationsRoutes);
 

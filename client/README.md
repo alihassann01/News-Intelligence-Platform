@@ -90,7 +90,11 @@ client/
 
 Login and signup store the returned JWT in `localStorage`. On page load, `AuthContext` restores the current account through `GET /api/auth/me`. Protected API requests send a Bearer token. A 401 for the active token clears the session and takes protected pages back to sign-in. A temporary failure while restoring the account offers a retry. Logging out clears the session and opens sign-in.
 
-The Fact-Check link is visible to Fact-Checkers. The same role check also applies when opening the dashboard URL directly. Claim review and notification UI are tracked separately in the [implementation plan](../project-design/06-Implementation-Plan.md).
+The Fact-Check link is visible to Fact-Checkers. The same role check also applies when opening the dashboard URL directly. The dashboard lists pending flags and candidate conflicts. Selecting a queue item opens its source evidence. Comparison decisions and value verdicts refresh the story evidence and queue after saving. A verdict requires an evidence URL and a review note.
+
+## Story claims
+
+Story details show source excerpts linked to article versions, normalized values, automatic and effective scores, and review history. Same-origin corrections appear on the article timeline. Readers and Fact-Checkers can flag an individual claim with a reason. Only Fact-Checkers can publish reviews.
 
 ## M1 verification
 

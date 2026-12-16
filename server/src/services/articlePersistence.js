@@ -2,10 +2,10 @@ const { createHash } = require('node:crypto');
 const Article = require('../models/Article');
 const ArticleVersion = require('../models/ArticleVersion');
 const Claim = require('../models/Claim');
+const ClaimObservation = require('../models/ClaimObservation');
 const Story = require('../models/Story');
 const { groupArticle } = require('./storyGrouper');
-const { extractClaims } = require('./claimExtractor');
-const { findConflicts } = require('./conflictDetector');
+const { extractObservations, canonicalExcerpt } = require('./claimExtractor');
 
 function getCanonicalUrl(input) {
   const parsed = new URL(input);
@@ -29,33 +29,26 @@ async function linkClaims(article, version, story, session) {
   const existing = await Claim.find({ story: story._id }).session(session);
   let created = 0;
 
-  for (const text of extractClaims(version)) {
+  for (const observation of extractObservations(version)) {
+    const text = observation.excerpt;
+    const excerptKey = canonicalExcerpt(text);
     // Reuse exact observations from the same article, including legacy claims.
     let claim = existing.find((candidate) =>
-      candidate.text === text && candidate.articles.some((id) => id.equals(article._id))
+      canonicalExcerpt(candidate.text) === excerptKey && candidate.articles.some((id) => id.equals(article._id))
     );
-    const candidates = claim ? existing.filter((candidate) => !candidate._id.equals(claim._id)) : existing;
-    const conflicts = findConflicts(text, candidates);
-
-    if (claim) {
-      if (conflicts.length) {
-        await Claim.updateOne({ _id: claim._id }, { $addToSet: { conflicts: { $each: conflicts } } }, { session });
-      }
-    } else {
+    if (!claim) {
       claim = await new Claim({
-        text, story: story._id, articles: [article._id], articleVersion: version._id, conflicts
+        text, story: story._id, articles: [article._id], articleVersion: version._id
       }).save({ session });
       existing.push(claim);
       created++;
     }
 
-    if (conflicts.length) {
-      await Claim.updateMany(
-        { _id: { $in: conflicts } },
-        { $addToSet: { conflicts: claim._id } },
-        { session }
-      );
-    }
+    await new ClaimObservation({
+      ...observation, excerptKey, claim: claim._id, story: story._id, article: article._id,
+      articleVersion: version._id, source: article.source
+    }).save({ session });
+
   }
 
   return created;

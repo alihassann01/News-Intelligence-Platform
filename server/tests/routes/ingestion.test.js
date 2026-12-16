@@ -7,6 +7,7 @@ const { runScheduledIngestion } = require('../../src/services/ingestionScheduler
 const Article = require('../../src/models/Article');
 const ArticleVersion = require('../../src/models/ArticleVersion');
 const Claim = require('../../src/models/Claim');
+const ClaimObservation = require('../../src/models/ClaimObservation');
 const Story = require('../../src/models/Story');
 const User = require('../../src/models/User');
 const generateToken = require('../../src/utils/generateToken');
@@ -152,6 +153,7 @@ describe('Ingestion recovery and article versions', () => {
     expect(await ArticleVersion.countDocuments()).toBe(0);
     expect(await Story.countDocuments()).toBe(0);
     expect(await Claim.countDocuments()).toBe(0);
+    expect(await ClaimObservation.countDocuments()).toBe(0);
 
     const retry = await pullFeed();
     expect(retry.body.summary).toMatchObject({ saved: 1, skipped: 0, errors: 0 });
@@ -447,5 +449,31 @@ describe('Operations history', () => {
       status: 'completed', trigger: 'manual-import', requestId: submitted.headers['x-request-id']
     });
     expect((await request(app).get('/api/ingestion-runs?page=0').set('Authorization', 'Bearer ' + adminToken)).status).toBe(400);
+  });
+});
+
+describe('Claim observation provenance', () => {
+  it('preserves the same claim across revisions with separate version observations', async () => {
+    const title = 'City officials confirm 26 households were helped';
+    const content = 'City officials confirmed 26 households qualified on 2025-01-10.';
+    const input = { title, content };
+    expect((await submitManual(factCheckerToken, input)).status).toBe(201);
+    expect((await submitManual(factCheckerToken, { ...input, content: content + ' The office opened early.' })).status).toBe(201);
+    const repeat = await submitManual(factCheckerToken, input);
+    expect(repeat.body.summary.skipped).toBe(1);
+
+    const saved = await Article.findOne({ canonicalUrl: article.url });
+    const response = await request(app).get('/api/stories/' + saved.story + '/claims')
+      .set('Authorization', 'Bearer ' + adminToken);
+    expect(response.status).toBe(200);
+    const claim = response.body.claims.find((item) => item.text === content);
+    expect(claim.observations).toHaveLength(2);
+    expect(new Set(claim.observations.map((observation) => observation.articleVersionId)).size).toBe(2);
+    expect(claim.observations[0]).toMatchObject({
+      articleId: saved.id, excerpt: content, origin: 'body',
+      source: { id: manualSource.id, name: manualSource.name },
+      measurements: [{ value: '26', unit: 'households' }],
+      referenceDates: ['2025-01-10']
+    });
   });
 });

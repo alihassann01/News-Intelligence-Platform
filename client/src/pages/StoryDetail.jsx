@@ -1,17 +1,28 @@
 import { useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import PropTypes from 'prop-types';
 import Navigation from '../components/Navigation';
 import ResourceError from '../components/ResourceError';
 import { getStory } from '../api/stories';
+import { getStoryClaims } from '../api/claims';
+import { useAuth } from '../context/useAuth';
+import ClaimPanel from '../components/ClaimPanel';
 import { useApiResource } from '../hooks/useApiResource';
 import { apiMessage, externalArticleUrl, formatDateTime } from '../utils/presentation';
 
 export default function StoryDetail() {
   const { id } = useParams();
+  return <StoryView key={id} id={id} />;
+}
+
+function StoryView({ id }) {
   const load = useCallback((signal) => getStory(id, signal), [id]);
   const { data, loading, error, reload } = useApiResource(load);
   const story = data?.story?.id === id ? data.story : null;
   const timeline = story?.timeline ?? [];
+  const { user } = useAuth();
+  const loadClaims = useCallback((signal) => getStoryClaims(id, signal), [id]);
+  const claims = useApiResource(loadClaims);
 
   return (
     <>
@@ -53,6 +64,12 @@ export default function StoryDetail() {
                     {revision && entry.publishedDate && (
                       <p className="mt-1 text-sm text-gray-600">Source publication time {formatDateTime(entry.publishedDate)}</p>
                     )}
+                    {claims.data?.corrections?.filter(({ current }) => current.articleVersionId === entry.id)
+                      .map(({ previous, current }) => (
+                        <p key={current.id} className="mt-2 text-sm text-blue-800">
+                          Source correction: {previous.excerpt} &rarr; {current.excerpt}
+                        </p>
+                      ))}
                     {excerpt && <p className="mt-3 break-words text-gray-700">{excerpt}</p>}
                     <div className="mt-3 flex flex-wrap gap-4 text-sm">
                       {entry.previousEntryId && (
@@ -66,9 +83,15 @@ export default function StoryDetail() {
                 );
               })}
             </ol>
+            {claims.loading && <p role="status" className="mt-4">Loading claims...</p>}
+            {!claims.loading && claims.error && <ResourceError message={apiMessage(claims.error, 'Could not load claims.')} onRetry={claims.reload} />}
+            {claims.data && <ClaimPanel storyId={id} evidence={claims.data}
+              role={user.role} onSaved={claims.reload} />}
           </>
         )}
       </main>
     </>
   );
 }
+
+StoryView.propTypes = { id: PropTypes.string.isRequired };

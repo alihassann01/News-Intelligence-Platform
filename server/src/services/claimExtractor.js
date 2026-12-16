@@ -1,48 +1,51 @@
-/**
- * Rule-based claim extractor.
- *
- * Extracts candidate claims from an article's title and content using
- * patterns that signal factual assertions: numbers, percentages,
- * named entities with verbs like "says", "confirms", "announces", etc.
- *
- * Returns an array of claim text strings (deduplicated, max 5 per article).
- */
+const { readMeasurements, readReferenceDates } = require('./claimMeasurements');
 
-const CLAIM_PATTERNS = [
-  // Sentences containing a percentage or number with a unit
-  /[A-Z][^.!?]*\d+\s*(?:%|percent|million|billion|thousand|km|kg|mph|mph|°)[^.!?]*[.!?]/g,
-  // Sentences with assertion verbs following a subject
-  /[A-Z][^.!?]*\b(?:says?|said|confirms?|confirmed|announces?|announced|reports?|reported|claims?|claimed|found|shows?|showed|reveals?|revealed)\b[^.!?]*[.!?]/g,
-  // Sentences beginning with a named entity (two capitalised words)
-  /(?:[A-Z][a-z]+ ){1,3}[A-Z][a-z]+[^.!?]*[.!?]/g
-];
-
-const MAX_CLAIMS = 5;
+const MAX_CLAIMS = 20;
 const MAX_CLAIM_LENGTH = 300;
+const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
+const assertion = /\b(?:says?|said|confirms?|confirmed|announces?|announced|reports?|reported|claims?|claimed|found|shows?|showed|reveals?|revealed)\b/i;
+const leadingName = /^(\p{Lu}[\p{L}'-]+(?:\s+\p{Lu}[\p{L}'-]+){1,3})/u;
+const commonEntities = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ' };
 
-const extractClaims = (article) => {
-  const text = [article.title, article.content || ''].join('. ');
+function plainText(value) {
+  return (value ?? '')
+    .replace(/<\/(?:p|div|li)>|<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(?:amp|lt|gt|quot|nbsp|#39);/g, (entity) => commonEntities[entity]);
+}
+
+function canonicalExcerpt(text) {
+  return text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
+}
+
+function extractObservations(article) {
+  const observations = [];
   const seen = new Set();
-  const claims = [];
 
-  for (const pattern of CLAIM_PATTERNS) {
-    const matches = text.match(pattern) || [];
-    for (const match of matches) {
-      const clean = match.trim();
-      if (
-        clean.length >= 20 &&
-        clean.length <= MAX_CLAIM_LENGTH &&
-        !seen.has(clean)
-      ) {
-        seen.add(clean);
-        claims.push(clean);
-        if (claims.length >= MAX_CLAIMS) break;
+  for (const [origin, value] of [['title', article.title], ['body', article.content]]) {
+    for (const paragraph of plainText(value).split(/\n+/)) {
+      for (const { segment } of segmenter.segment(paragraph)) {
+        const excerpt = segment.replace(/\s+/g, ' ').trim();
+        if (excerpt.length < 20 || excerpt.length > MAX_CLAIM_LENGTH) continue;
+        const key = canonicalExcerpt(excerpt);
+        if (seen.has(key)) continue;
+
+        const measurements = readMeasurements(excerpt);
+        const verb = assertion.exec(excerpt);
+        const name = leadingName.exec(excerpt);
+        if (!measurements.length && !verb && !name) continue;
+
+        const reportedSubject = verb ? excerpt.slice(0, verb.index).trim() : name?.[1];
+        const entity = reportedSubject && reportedSubject.length <= 80 ? reportedSubject : null;
+        observations.push({ excerpt, origin, entity, measurements, referenceDates: readReferenceDates(excerpt) });
+        seen.add(key);
+        if (observations.length === MAX_CLAIMS) return observations;
       }
     }
-    if (claims.length >= MAX_CLAIMS) break;
   }
+  return observations;
+}
 
-  return claims;
-};
+const extractClaims = (article) => extractObservations(article).map(({ excerpt }) => excerpt);
 
-module.exports = { extractClaims };
+module.exports = { extractClaims, extractObservations, canonicalExcerpt };
