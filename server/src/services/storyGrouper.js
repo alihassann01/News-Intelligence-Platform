@@ -128,12 +128,13 @@ async function groupArticle(article, session) {
 
   const latest = story.latestPublishedAt ??
     legacyPublication(story, await legacyPublicationDates([story], session));
+  story.topic ??= classifyTopic(story.title);
   await Story.updateOne(
     { _id: story._id },
     {
       $addToSet: { articles: article._id },
       $max: { latestPublishedAt: latest > publication ? latest : publication },
-      $set: { topic: story.topic ?? classifyTopic(story.title) }
+      $set: { topic: story.topic }
     },
     { session }
   );
