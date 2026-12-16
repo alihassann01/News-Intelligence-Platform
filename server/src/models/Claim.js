@@ -20,6 +20,10 @@ const claimSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Article'
   }],
+  articleVersion: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'ArticleVersion'
+  },
   credibilityScore: {
     type: Number,
     min: 0,

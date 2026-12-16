@@ -10,6 +10,9 @@ const storySchema = new mongoose.Schema({
     required: true,
     default: Date.now
   },
+  topic: String,
+  latestPublishedAt: Date,
+  lastActivityAt: Date,
   articles: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Article'
@@ -22,5 +25,8 @@ const storySchema = new mongoose.Schema({
 }, {
   timestamps: true
 });
+
+storySchema.index({ latestPublishedAt: 1 });
+storySchema.index({ lastActivityAt: -1, _id: -1 });
 
 module.exports = mongoose.model('Story', storySchema);

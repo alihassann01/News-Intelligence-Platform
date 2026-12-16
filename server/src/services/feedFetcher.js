@@ -1,28 +1,22 @@
 const RSSParser = require('rss-parser');
+const feedTransport = require('./feedTransport');
 
 const parser = new RSSParser({
-  timeout: 10000,
   customFields: {
     item: ['content:encoded', 'description']
   }
 });
 
-/**
- * Fetch and parse an RSS feed URL.
- * Returns an array of normalised article objects:
- *   { title, url, content, publishedDate }
- */
 const fetchFeed = async (feedUrl) => {
-  const feed = await parser.parseURL(feedUrl);
+  const xml = await feedTransport.fetchRemoteFeed(feedUrl, 'application/rss+xml, application/atom+xml, application/xml, text/xml');
+  const feed = await parser.parseString(xml);
 
-  return feed.items
-    .filter((item) => item.link)
-    .map((item) => ({
-      title: (item.title || 'Untitled').trim(),
-      url: item.link.trim(),
-      content: item['content:encoded'] || item.content || item.description || '',
-      publishedDate: item.pubDate ? new Date(item.pubDate) : new Date()
-    }));
+  return feed.items.map((item) => ({
+    title: item.title || 'Untitled',
+    url: item.link,
+    content: item['content:encoded'] || item.content || item.description || '',
+    publishedDate: new Date(item.isoDate || item.pubDate || Date.now())
+  }));
 };
 
 module.exports = { fetchFeed };

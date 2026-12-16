@@ -1,116 +1,80 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Navigation from '../components/Navigation';
+import ResourceError from '../components/ResourceError';
 import StoryCard from '../components/StoryCard';
 import { getStories } from '../api/stories';
+import { useApiResource } from '../hooks/useApiResource';
+import { apiMessage } from '../utils/presentation';
 
-function useDebounce(value, delay) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
-}
-
-function StoryFeed() {
-  const [stories, setStories] = useState([]);
-  const [pagination, setPagination] = useState({ currentPage: 1, totalPages: 1, totalItems: 0 });
-  const [page, setPage] = useState(1);
+export default function StoryFeed() {
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  const debouncedSearch = useDebounce(search, 300);
-
-  const fetchStories = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await getStories(page, debouncedSearch);
-      setStories(res.data.stories);
-      setPagination(res.data.pagination);
-    } catch {
-      setError('Could not load stories. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  }, [page, debouncedSearch]);
+  const [query, setQuery] = useState({ page: 1, search: '', topic: '' });
+  const load = useCallback(
+    (signal) => getStories(query.page, query.search, query.topic, signal),
+    [query]
+  );
+  const { data, error, loading, reload } = useApiResource(load);
+  const { stories = [], topics = [], pagination } = data ?? {};
 
   useEffect(() => {
-    fetchStories();
-  }, [fetchStories]);
+    const timer = setTimeout(() => {
+      const term = search.trim();
+      setQuery((current) => current.search === term ? current : { ...current, search: term, page: 1 });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-  // Reset to page 1 when search changes
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedSearch]);
+  const changeTopic = (event) => setQuery({ search: search.trim(), topic: event.target.value, page: 1 });
+  const changePage = (offset) => setQuery((current) => ({ ...current, page: current.page + offset }));
 
   return (
     <>
       <Navigation />
-      <div className="container mx-auto p-8">
-        <h1 className="text-3xl font-bold mb-6">Breaking Stories</h1>
+      <main className="container mx-auto p-4 sm:p-8">
+        <h1 className="text-3xl font-bold">Breaking Stories</h1>
+        <p className="mt-1 text-sm text-gray-600">Most recently updated first</p>
 
-        {/* Search */}
-        <input
-          type="text"
-          placeholder="Search stories…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full border rounded px-4 py-2 mb-6 focus:outline-none focus:ring-2 focus:ring-blue-400"
-        />
+        <div className="my-5 grid gap-3 sm:grid-cols-[2fr_1fr]">
+          <label className="grid gap-1 text-sm font-medium">
+            Search stories
+            <input type="search" maxLength={100} value={search} onChange={(event) => setSearch(event.target.value)}
+              className="rounded border px-3 py-2 font-normal" />
+          </label>
+          <label className="grid gap-1 text-sm font-medium">
+            Topic
+            <select value={query.topic} onChange={changeTopic} className="rounded border bg-white px-3 py-2 font-normal">
+              <option value="">All topics</option>
+              {topics.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+        </div>
 
-        {/* States */}
-        {loading && (
-          <div className="flex justify-center py-16">
-            <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-          </div>
-        )}
-
-        {!loading && error && (
-          <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded">
-            {error}
-          </div>
-        )}
-
+        {loading && <p role="status">Loading stories...</p>}
+        {!loading && error && <ResourceError message={apiMessage(error, 'Could not load stories.')} onRetry={reload} />}
         {!loading && !error && stories.length === 0 && (
-          <p className="text-gray-500">No stories found.</p>
+          <p className="text-gray-600">{query.search || query.topic ? 'No stories match these filters.' : 'No stories have been imported yet.'}</p>
         )}
 
         {!loading && !error && stories.length > 0 && (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {stories.map((story) => (
-                <StoryCard key={story.id} story={story} />
+                <StoryCard key={story.id} story={story} topicLabel={topics.find(({ id }) => id === story.topic)?.label} />
               ))}
             </div>
 
-            {/* Pagination */}
-            <div className="flex items-center justify-between mt-8">
-              <button
-                onClick={() => setPage((p) => p - 1)}
-                disabled={page <= 1}
-                className="px-4 py-2 border rounded hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                ← Previous
-              </button>
+            <nav aria-label="Story pages" className="mt-8 flex flex-wrap items-center justify-between gap-2">
+              <button onClick={() => changePage(-1)} disabled={query.page <= 1}
+                className="rounded border px-4 py-2 hover:bg-gray-100 disabled:opacity-40">Previous</button>
               <span className="text-sm text-gray-600">
-                Page {pagination.currentPage} of {pagination.totalPages}
-                <span className="ml-2 text-gray-400">({pagination.totalItems} total)</span>
+                Page {pagination.currentPage} of {pagination.totalPages} ({pagination.totalItems} total)
               </span>
-              <button
-                onClick={() => setPage((p) => p + 1)}
-                disabled={page >= pagination.totalPages}
-                className="px-4 py-2 border rounded hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                Next →
-              </button>
-            </div>
+              <button onClick={() => changePage(1)} disabled={query.page >= pagination.totalPages}
+                className="rounded border px-4 py-2 hover:bg-gray-100 disabled:opacity-40">Next</button>
+            </nav>
           </>
         )}
-      </div>
+      </main>
     </>
   );
 }
-
-export default StoryFeed;

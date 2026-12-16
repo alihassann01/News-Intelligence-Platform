@@ -1,7 +1,8 @@
 const Story = require('../models/Story');
 const Article = require('../models/Article');
+const StoryAssignment = require('../models/StoryAssignment');
+const { MATCH_WINDOW_MS, MATCH_THRESHOLD, DEFAULT_TOPIC, topics } = require('../config/storyRules');
 
-// Extract the significant words from a title (lowercase, no stop words, min 4 chars)
 const STOP_WORDS = new Set([
   'the','and','for','are','but','not','you','all','can','had',
   'her','was','one','our','out','day','get','has','him','his',
@@ -12,71 +13,135 @@ const STOP_WORDS = new Set([
   'over','some','just','into','other','than','says','amid'
 ]);
 
-const keywords = (title) =>
-  title
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 4 && !STOP_WORDS.has(w));
+function keywords(title) {
+  const tokens = title.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return [...new Set(tokens.filter((term) => term.length >= 4 && !STOP_WORDS.has(term)))];
+}
 
-// Count how many keywords two titles share
-const overlap = (a, b) => {
-  const ka = new Set(keywords(a));
-  const kb = keywords(b);
-  return kb.filter((w) => ka.has(w)).length;
-};
+function storyTerms(title) {
+  const normalizedTitle = title.normalize('NFKC');
+  const terms = new Set(keywords(normalizedTitle));
+  const words = normalizedTitle.matchAll(/[\p{L}\p{N}]+/gu);
+  let previous;
+  for (const word of words) {
+    if (previous && /^\p{Lu}/u.test(previous[0]) && /^\p{Lu}/u.test(word[0]) &&
+        !STOP_WORDS.has(previous[0].toLowerCase()) && !STOP_WORDS.has(word[0].toLowerCase()) &&
+        /^\s+$/u.test(normalizedTitle.slice(previous.index + previous[0].length, word.index))) {
+      terms.add((previous[0] + ' ' + word[0]).toLowerCase());
+    }
+    previous = word;
+  }
+  return terms;
+}
 
-const MATCH_THRESHOLD = 2; // at least 2 shared keywords = same story
-const LOOKBACK_DAYS = 7;   // only consider stories updated within the last week
+function jaccard(left, right) {
+  let shared = 0;
+  for (const term of left) {
+    if (right.has(term)) shared++;
+  }
+  const total = left.size + right.size - shared;
+  return total ? shared / total : 0;
+}
 
-/**
- * Find or create a Story for the given article title.
- * Returns the Story document.
- */
-const findOrCreateStory = async (articleTitle) => {
-  const cutoff = new Date(Date.now() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
-
-  // Load recent stories and their first article titles for comparison
-  const recentStories = await Story.find({ updatedAt: { $gte: cutoff } })
-    .populate({ path: 'articles', select: 'title', options: { limit: 1 } });
-
-  for (const story of recentStories) {
-    const representativeTitle = story.articles[0]?.title || story.title;
-    if (overlap(articleTitle, representativeTitle) >= MATCH_THRESHOLD) {
-      return story;
+function classifyTopic(title) {
+  const words = new Set(keywords(title));
+  let best = DEFAULT_TOPIC;
+  let hits = 0;
+  for (const topic of topics) {
+    const score = topic.terms.filter((word) => words.has(word)).length;
+    if (score > hits) {
+      hits = score;
+      best = topic.id;
     }
   }
+  return best;
+}
 
-  // No match — create a new story
-  return Story.create({
-    title: articleTitle,
-    firstSeenAt: new Date()
-  });
-};
+async function legacyPublicationDates(stories, session) {
+  const ids = [...new Set(stories.flatMap((story) => story.articles.map(String)))];
+  if (!ids.length) return new Map();
+  const articles = await Article.find({ _id: { $in: ids } })
+    .select('publishedDate').lean().session(session ?? null);
+  return new Map(articles.map((article) => [String(article._id), article.publishedDate]));
+}
 
-/**
- * Group a saved Article into a Story.
- * Updates both the Article and the Story documents.
- */
-const groupArticle = async (article) => {
-  const story = await findOrCreateStory(article.title);
+function legacyPublication(story, dates) {
+  let latest;
+  for (const id of story.articles) {
+    const date = dates.get(String(id));
+    if (date && (!latest || date > latest)) latest = date;
+  }
+  return latest;
+}
 
-  // Add article to story if not already there
-  const alreadyLinked = story.articles.some(
-    (id) => id.toString() === article._id.toString()
+const assignmentKey = 'article-story-assignment';
+
+async function prepareStoryAssignment() {
+  await StoryAssignment.init();
+  await StoryAssignment.updateOne(
+    { _id: assignmentKey },
+    { $setOnInsert: { revision: 0 } },
+    { upsert: true }
   );
-  if (!alreadyLinked) {
-    story.articles.push(article._id);
-    await story.save();
+}
+
+async function findOrCreateStory(title, publishedDate, session) {
+  // Competing transactions retry if another source assigns a story first.
+  await StoryAssignment.updateOne({ _id: assignmentKey }, { $inc: { revision: 1 } }, { session });
+  const lower = new Date(publishedDate.getTime() - MATCH_WINDOW_MS);
+  const upper = new Date(publishedDate.getTime() + MATCH_WINDOW_MS);
+  const candidates = await Story.find({
+    $or: [
+      { latestPublishedAt: { $gte: lower, $lte: upper } },
+      { latestPublishedAt: null }
+    ]
+  }).session(session ?? null);
+  const dates = await legacyPublicationDates(candidates.filter((story) => !story.latestPublishedAt), session);
+  const incomingTerms = storyTerms(title);
+  const ranked = candidates.flatMap((story) => {
+    const latest = story.latestPublishedAt ?? legacyPublication(story, dates) ?? story.firstSeenAt;
+    if (!latest || latest < lower || latest > upper) return [];
+    const candidateTerms = storyTerms(story.title);
+    const score = jaccard(incomingTerms, candidateTerms);
+    const terms = [...incomingTerms].filter((term) => candidateTerms.has(term));
+    return score >= MATCH_THRESHOLD ? [{ story, score, terms, latest }] : [];
+  });
+  ranked.sort((a, b) => b.score - a.score || b.latest - a.latest || a.story.id.localeCompare(b.story.id));
+
+  if (ranked.length) {
+    const { story, score, terms } = ranked[0];
+    return { story, match: { score, terms } };
+  }
+  const story = await new Story({ title, topic: classifyTopic(title), latestPublishedAt: publishedDate }).save({ session });
+  return { story };
+}
+
+async function groupArticle(article, session) {
+  const publication = article.publishedDate ?? article.createdAt;
+  let story = article.story ? await Story.findById(article.story).session(session ?? null) : null;
+  if (!story) story = await Story.findOne({ articles: article._id }).session(session ?? null);
+  if (!story) {
+    const assigned = await findOrCreateStory(article.title, publication, session);
+    story = assigned.story;
+    if (assigned.match) article.storyMatch = assigned.match;
   }
 
-  // Link story back on article
-  if (!article.story) {
+  const latest = story.latestPublishedAt ??
+    legacyPublication(story, await legacyPublicationDates([story], session));
+  await Story.updateOne(
+    { _id: story._id },
+    {
+      $addToSet: { articles: article._id },
+      $max: { latestPublishedAt: latest > publication ? latest : publication },
+      $set: { topic: story.topic ?? classifyTopic(story.title) }
+    },
+    { session }
+  );
+  if (!story._id.equals(article.story)) {
     article.story = story._id;
-    await article.save();
+    await article.save({ session });
   }
-
   return story;
-};
+}
 
-module.exports = { groupArticle, findOrCreateStory, keywords, overlap };
+module.exports = { prepareStoryAssignment, groupArticle, keywords, storyTerms, jaccard, classifyTopic };

@@ -1,6 +1,6 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
-import { RequireAuth, RequireFactChecker } from './components/RequireAuth';
+import { RequireAuth, RequireRole } from './components/RequireAuth';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
@@ -8,6 +8,8 @@ import Profile from './pages/Profile';
 import StoryFeed from './pages/StoryFeed';
 import StoryDetail from './pages/StoryDetail';
 import FactCheckDashboard from './pages/FactCheckDashboard';
+import SourceManager from './pages/SourceManager';
+import ManualImport from './pages/ManualImport';
 
 const router = createBrowserRouter([
   {
@@ -29,8 +31,19 @@ const router = createBrowserRouter([
       { path: '/stories', element: <StoryFeed /> },
       { path: '/stories/:id', element: <StoryDetail /> },
       {
-        element: <RequireFactChecker />,
+        element: <RequireRole roles={['Fact-Checker']} title="Fact-Checker access required"
+          message="An administrator can assign the Fact-Checker role." />,
         children: [{ path: '/fact-check', element: <FactCheckDashboard /> }],
+      },
+      {
+        element: <RequireRole roles={['Admin']} title="Administrator access required"
+          message="An administrator can manage news sources and run ingestion." />,
+        children: [{ path: '/admin/sources', element: <SourceManager /> }],
+      },
+      {
+        element: <RequireRole roles={['Admin', 'Fact-Checker']} title="Article import access required"
+          message="Administrators and Fact-Checkers can import articles." />,
+        children: [{ path: '/articles/import', element: <ManualImport /> }],
       },
     ],
   },

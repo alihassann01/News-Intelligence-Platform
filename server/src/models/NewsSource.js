@@ -19,6 +19,16 @@ const newsSourceSchema = new mongoose.Schema({
     max: 1,
     default: 0.5
   },
+  originGroup: {
+    type: String,
+    trim: true,
+    maxlength: 100,
+    default: null
+  },
+  ingestionLease: {
+    token: String,
+    expiresAt: Date
+  },
   isActive: {
     type: Boolean,
     required: true,

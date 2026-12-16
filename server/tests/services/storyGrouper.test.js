@@ -1,39 +1,28 @@
-const { keywords, overlap } = require('../../src/services/storyGrouper');
+const { keywords, storyTerms, jaccard, classifyTopic } = require('../../src/services/storyGrouper');
 
-describe('storyGrouper helpers', () => {
-  describe('keywords()', () => {
-    it('lowercases and removes stop words', () => {
-      const kw = keywords('The Government Announces New Policy Reform');
-      expect(kw).toContain('government');
-      expect(kw).toContain('announces');
-      expect(kw).toContain('policy');
-      expect(kw).toContain('reform');
-      expect(kw).not.toContain('the');
-      expect(kw).not.toContain('new');
-    });
-
-    it('filters words shorter than 4 characters', () => {
-      const kw = keywords('Big Oil Tax Cut');
-      expect(kw).not.toContain('big');
-      expect(kw).not.toContain('oil');
-      expect(kw).not.toContain('tax');
-      expect(kw).not.toContain('cut');
-    });
-
-    it('returns empty array for a stop-word-only title', () => {
-      expect(keywords('the and for')).toEqual([]);
-    });
+describe('story clustering terms', () => {
+  it('normalizes keywords, removes stop words and counts repeated words once', () => {
+    expect(keywords('The Government Announces NEW Policy Reform reform')).toEqual([
+      'government', 'announces', 'policy', 'reform'
+    ]);
+    expect(keywords('the and for')).toEqual([]);
   });
 
-  describe('overlap()', () => {
-    it('returns the number of shared keywords', () => {
-      const a = 'Government announces major policy reform bill';
-      const b = 'Major policy reform bill passes government vote';
-      expect(overlap(a, b)).toBeGreaterThanOrEqual(3);
-    });
+  it('retains normalized named phrases and Unicode terms', () => {
+    const terms = storyTerms('Riverside District update from Montr\u00e9al');
+    expect(terms.has('riverside district')).toBe(true);
+    expect(terms.has('montr\u00e9al')).toBe(true);
+    expect(storyTerms('Riverside, District').has('riverside district')).toBe(false);
+  });
 
-    it('returns 0 for completely unrelated titles', () => {
-      expect(overlap('Football World Cup Final Result', 'Stock Market Crashes Today')).toBe(0);
-    });
+  it('uses intersection over union and gives empty sets a zero score', () => {
+    expect(jaccard(storyTerms('alpha bravo charlie delta'), storyTerms('alpha bravo echo'))).toBe(0.4);
+    expect(jaccard(storyTerms('climate climate reform'), storyTerms('climate budget'))).toBeCloseTo(1 / 3);
+    expect(jaccard(storyTerms('the'), storyTerms('and'))).toBe(0);
+  });
+
+  it('assigns deterministic topics and defaults to general', () => {
+    expect(classifyTopic('Riverside storm evacuation and rescue')).toBe('public-safety');
+    expect(classifyTopic('Budget update')).toBe('general');
   });
 });

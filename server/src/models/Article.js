@@ -10,6 +10,15 @@ const articleSchema = new mongoose.Schema({
     required: true,
     unique: true
   },
+  canonicalUrl: {
+    type: String,
+    unique: true,
+    sparse: true
+  },
+  revisionNumber: {
+    type: Number,
+    min: 1
+  },
   content: {
     type: String
   },
@@ -20,6 +29,10 @@ const articleSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'NewsSource',
     required: true
+  },
+  storyMatch: {
+    score: Number,
+    terms: { type: [String], default: undefined }
   },
   story: {
     type: mongoose.Schema.Types.ObjectId,

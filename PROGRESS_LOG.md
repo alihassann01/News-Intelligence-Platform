@@ -17,7 +17,7 @@ The previous schedule for Weeks 5 and 6 is superseded by the [implementation pla
 
 | Milestone | Work | Status |
 |-----------|------|--------|
-| M2 | Source adapters, retry-safe ingestion, clustering and story timeline | Waiting for the M1 merge |
+| M2 | Source adapters, retry-safe ingestion, clustering, timelines, and source management committed. I5 adds scheduled ingestion, persistent run outcomes, and Admin security history with request IDs. All 130 backend tests passed. The frontend build and browser walkthrough verified scheduled success and failure, disabled-source skipping, and the Admin history against a temporary replica set. | M2 ready for the final I5 commit and milestone merge. M3 starts after the merge. |
 | M3 | Claim comparison, scoring, flag quota and evidence-backed review | Planned |
 | M4 | Following, notifications and live updates | Planned |
 | M5 | Migration checks, release verification and submission | Planned |

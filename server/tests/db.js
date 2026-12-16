@@ -1,11 +1,13 @@
 const mongoose = require('mongoose');
 const os = require('os');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { MongoMemoryServer, MongoMemoryReplSet } = require('mongodb-memory-server');
 
 let mongoServer;
 
-const connect = async () => {
-  mongoServer = await MongoMemoryServer.create();
+const connect = async ({ replicaSet = false } = {}) => {
+  mongoServer = replicaSet
+    ? await MongoMemoryReplSet.create({ replSet: { count: 1 } })
+    : await MongoMemoryServer.create();
   await mongoose.connect(mongoServer.getUri(), {
     // Jest's vm sandbox blocks the driver's dynamic import('os'),
     // which empties the handshake metadata and makes the server

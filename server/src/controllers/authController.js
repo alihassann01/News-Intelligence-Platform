@@ -1,7 +1,7 @@
 const User = require('../models/User');
 const { readBody } = require('../middleware/validateRequest');
 const generateToken = require('../utils/generateToken');
-const { ValidationError, UnauthorizedError, NotFoundError, ForbiddenError } = require('../utils/errors');
+const { ValidationError, InvalidCredentialsError, NotFoundError, ForbiddenError } = require('../utils/errors');
 
 // POST /api/auth/signup
 exports.signup = async (req, res, next) => {
@@ -65,12 +65,12 @@ exports.login = async (req, res, next) => {
     const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
 
     if (!user) {
-      throw new UnauthorizedError('Invalid email or password');
+      throw new InvalidCredentialsError();
     }
 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
-      throw new UnauthorizedError('Invalid email or password');
+      throw new InvalidCredentialsError();
     }
 
     const token = generateToken(user._id, user.role);

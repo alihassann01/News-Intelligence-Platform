@@ -1,4 +1,5 @@
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
+import PropTypes from 'prop-types';
 import { useAuth } from '../context/AuthContext';
 import Navigation from './Navigation';
 
@@ -25,19 +26,25 @@ export function RequireAuth() {
   return <Outlet />;
 }
 
-export function RequireFactChecker() {
+export function RequireRole({ roles, title, message }) {
   const { user } = useAuth();
 
-  if (user.role === 'Fact-Checker') return <Outlet />;
+  if (roles.includes(user.role)) return <Outlet />;
 
   return (
     <>
       <Navigation />
       <main className="container mx-auto p-8">
-        <h1 className="text-2xl font-bold">Fact-Checker access required</h1>
-        <p className="mt-2">An administrator can assign the Fact-Checker role.</p>
+        <h1 className="text-2xl font-bold">{title}</h1>
+        <p className="mt-2">{message}</p>
         <Link className="mt-4 inline-block text-blue-600 underline" to="/stories">Browse stories</Link>
       </main>
     </>
   );
 }
+
+RequireRole.propTypes = {
+  roles: PropTypes.arrayOf(PropTypes.string).isRequired,
+  title: PropTypes.string.isRequired,
+  message: PropTypes.string.isRequired,
+};
