@@ -6,12 +6,12 @@ const { topics } = require('../config/storyRules');
 const { authenticate, authorize } = require('../middleware/auth');
 const { NotFoundError, ValidationError } = require('../utils/errors');
 
-const topicIds = new Set(topics.map(({ id }) => id));
+const topicLabels = new Map(topics.map(({ id, label }) => [id, label]));
 router.use(authenticate, authorize('Reader', 'Fact-Checker'));
 
 function followKey(req) {
   const { kind, target } = req.params;
-  if (kind === 'topic' && topicIds.has(target)) return { user: req.user._id, kind, target };
+  if (kind === 'topic' && topicLabels.has(target)) return { user: req.user._id, kind, target };
   if (kind === 'story' && mongoose.isObjectIdOrHexString(target)) {
     return { user: req.user._id, kind, target: target.toLowerCase() };
   }
@@ -20,7 +20,14 @@ function followKey(req) {
 
 router.get('/', async (req, res) => {
   const rows = await Follow.find({ user: req.user._id }).sort({ createdAt: -1, _id: -1 }).lean();
-  res.json({ follows: rows.map(({ kind, target, createdAt }) => ({ kind, target, createdAt })) });
+  const ids = rows.filter(({ kind }) => kind === 'story').map(({ target }) => target);
+  const stories = ids.length ? await Story.find({ _id: { $in: ids } }).select('title').lean() : [];
+  const titles = new Map(stories.map(({ _id, title }) => [String(_id), title]));
+  res.json({
+    follows: rows.map(({ kind, target, createdAt }) => ({
+      kind, target, createdAt, label: (kind === 'story' ? titles.get(target) : topicLabels.get(target)) ?? null
+    }))
+  });
 });
 
 router.put('/:kind/:target', async (req, res) => {

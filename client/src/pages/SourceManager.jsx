@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import EditorialInbox from '../components/EditorialInbox';
 import Navigation from '../components/Navigation';
 import ResourceError from '../components/ResourceError';
+import AccountRoles from '../components/AccountRoles';
 import OperationsHistory from '../components/OperationsHistory';
 import { CreateSourceForm, SourceCard } from '../components/SourceForms';
 import { getSources } from '../api/sources';
@@ -17,15 +19,18 @@ export default function SourceManager() {
   return (
     <>
       <Navigation />
-      <main className="container mx-auto max-w-5xl p-4 sm:p-8">
+      <main className="editorial-shell story-detail">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-3xl font-bold">News sources</h1>
-          <Link to="/articles/import" className="text-blue-700 underline">Import an article</Link>
+          <h1 className="editorial-title">Administration</h1>
+          <Link to="/articles/import" className="editorial-link">Import an article</Link>
         </div>
+        <EditorialInbox />
+        <AccountRoles />
+        <h2 className="editorial-section-title">News sources</h2>
         <CreateSourceForm onCreated={() => { setCreated(true); reload(); }} />
         {created && <p role="status" className="mt-3 text-sm text-green-800">Source added.</p>}
 
-        <h2 className="mb-3 mt-6 text-xl font-semibold">Configured sources</h2>
+        <h2 className="editorial-section-title">Configured sources</h2>
         {loading && <p role="status" className="mb-3">Loading sources...</p>}
         {error && <ResourceError message={apiMessage(error, 'Could not load sources.')} onRetry={reload} />}
         {!loading && !error && sources.length === 0 && <p className="text-gray-600">No sources configured yet.</p>}

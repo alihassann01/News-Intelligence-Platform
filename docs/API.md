@@ -123,6 +123,12 @@ Response (200):
 
 #### Update User Role
 
+#### Find an Account
+
+**GET /auth/users/lookup?email=reader%40example.test**
+
+Admin only. Finds an account by normalized exact email and returns its name, email, ID and current role. Invalid input returns 400. A missing account returns 404. Use the returned ID to change the role.
+
 **PUT /auth/users/:id/role**
 
 Change another user's role (Admin only). Admins cannot change their own role.
@@ -163,6 +169,8 @@ Retrieve a paginated list of stories, newest activity first. Activity comes from
 Query Parameters:
 - `page` (optional): Page number (default: 1)
 - `limit` (optional): Items per page (default: 20)
+- `sort` (optional) accepts latest, followed, covered, or impact. Followed counts current direct story follows created in the selected period and returns followerCount. Covered counts distinct publishers and returns sourceCount. Ties use latest activity and then story ID.
+- `period` (optional) accepts all, day, week, month, or year. The time filters include stories active in the past 1, 7, 30, or 365 days respectively. These combine with topic and headline search.
 - `search` (optional): Literal title search, up to 100 characters
 - `topic` (optional): Topic ID from the response's `topics` list. Omit to show all topics. Older uncategorized stories are available under `general`.
 
@@ -241,6 +249,14 @@ Response (200):
 
 ---
 
+### Assess story impact
+
+Admins can send PUT /stories/:id/impact with consequence, reach, urgency, reason, and evidenceUrl. Accepted consequence values are limited, substantial, and severe. Reach is limited, regional, or widespread. Urgency is ongoing, developing, or immediate. The reason is limited to 500 characters and evidenceUrl must be a valid HTTP(S) URL.
+
+Severe consequences qualify with regional or widespread reach, or with immediate urgency. Substantial consequences require both widespread reach and immediate urgency. Saving an eligible assessment records Admin approval and notifies Fact-Check. GET /stories?sort=impact returns eligible stories with a Fact-Checker explainer published after approval. Sort priority is consequences, urgency, reach, then story activity. Readers receive the evidence and reason once the approved story has a published explainer. Admins can see a private impactSuggestion on GET /stories/:id when Gemini shortlists it. Admins can clear an assessment or dismiss a suggestion with DELETE /stories/:id/impact.
+
+---
+
 ### Claims and fact-check review
 
 #### Get Story Claims
@@ -253,6 +269,7 @@ Any signed-in user can read the following fields.
 |-------|----------|
 | `claims` | Individual claims with IDs, articles, flag counts, and observations. Older claims can have empty observations until articles are replayed. Historical claim-level verdict and conflict fields remain available. |
 | `groups` | Groups with a stable `id`, `subject`, `metric`, reference `date`, `unit`, and `values`. Each value has a stable `id`, an exact decimal string in `value`, its observations, score, and review history. |
+| `relatedComparisons` | Cross-story pairs with different values from independent origins. Both pages return the same pair ID. Each side includes its own story and value history. |
 | `comparisons` | Candidate conflicts between different values backed by independent origins. Each has an `id`, `groupId`, two `valueIds`, `evidence`, `createdAt`, and review `history`. |
 | `corrections` | Later reports from the same origin that changed a comparable value, with `previous` and `current` evidence. |
 | `pending` | Observation IDs where required context is missing or ambiguous. |
@@ -485,7 +502,7 @@ Readers and Fact-Checkers can manage their own follows. The account comes from t
 
 | Method | Path | Response |
 |--------|------|----------|
-| GET | `/follows` | 200 with `follows`, an array of `kind`, `target`, and `createdAt` |
+| GET | `/follows` | 200 with `follows`, an array of `kind`, `target`, `createdAt`, and `label`. The label is the story title or topic name when available |
 | PUT | `/follows/:kind/:target` | 204 after following a story or topic |
 | DELETE | `/follows/:kind/:target` | 204 after unfollowing a story or topic |
 

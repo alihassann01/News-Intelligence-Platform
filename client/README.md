@@ -94,11 +94,29 @@ The Fact-Check link is visible to Fact-Checkers. The same role check also applie
 
 ## Following and notifications
 
-Readers and Fact-Checkers can follow stories from the detail page and topics from the feed filter. The navigation shows the unread count. The Notifications page supports paging, read-one and read-all, and links back to the story. Socket.IO uses the API origin with the current account token. The client reloads the relevant REST data when an event arrives, on reconnect, and on focus.
+Readers and Fact-Checkers can follow stories from the detail page and topics from the feed filter. The navigation shows the unread count. The Updates page supports paging, read-one and read-all, and links directly to the corresponding timeline or claims section. Readers and Fact-Checkers can also view and manage their story and topic follows there. Socket.IO uses the API origin with the current account token. The client reloads the relevant REST data when an event arrives, on reconnect, and on focus.
+
+## Editorial interface
+
+The shared navigation, feed, story timeline, review queue, and account and source forms use the design tokens in src/styles/index.css. Featured story placement follows the existing latest-activity order on page one. The design uses system fonts and local CSS.
+
+## Administration
+
+Use **Sources** as an Admin to find an account by its exact email and change its role alongside source and ingestion workflows. Readers and Fact-Checkers can reach their relevant story, update, and review links from their profile.
+
+## Hall of Fame and story filters
+
+Hall of Fame displays stories whose impact assessment meets the severity, reach, and urgency threshold. An Admin opens the story and expands **Assess story impact** to enter the documented consequences, reach, urgency, explanation, and evidence URL. The app applies the same threshold to each assessment and ranks qualifying stories by severity, urgency, reach, then activity. Topic and time filters work independently. The full story feed keeps its popularity and coverage filters.
+
+## Story explainers
+
+Fact-Checkers can draft and publish four cited sections from a story page. Saving a draft is private, and editing a draft leaves the published explainer in place until a Fact-Checker publishes again. To enable AI drafting, set GEMINI_API_KEY in server/.env and restart the API. The model defaults to gemini-3.5-flash-lite. The app sends stored report excerpts to Gemini and supplies the matching article URLs in the editor. The API request uses no web search tools. Review each source before publishing.
 
 ## Story claims
 
-Story details show source excerpts linked to article versions, normalized values, automatic and effective scores, and review history. Same-origin corrections appear on the article timeline. Readers and Fact-Checkers can flag an individual claim with a reason. Only Fact-Checkers can publish reviews.
+Open Claim comparison from a story to see a dedicated comparison page at /stories/:id/claims. The Story timeline link returns to the article history. When another story carries a conflicting value with the same comparable subject, metric, unit, and reference date, both comparison pages show the pair. Reports must come from independent origins and be published within 72 hours of one another. Verdicts belong to the original story and value. Story details show source excerpts linked to article versions, normalized values, automatic and effective scores, and review history. Same-origin corrections appear in the timeline and under the revised value. Expand the score breakdown for source and corroboration inputs. Readers can flag an individual source directly from the comparison cards.
+
+To reproduce a multi-source comparison, import distinct Manual article URLs with the same headline and matching publication times into two distinct origin groups. Use the same claim subject, metric and explicit reference date, with different values. A new version under the same source and article URL with a changed value creates a correction. Readers and Fact-Checkers can flag an individual claim with a reason. Only Fact-Checkers can publish reviews.
 
 ## M1 verification
 

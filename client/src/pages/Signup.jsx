@@ -35,9 +35,9 @@ function Signup() {
   return (
     <>
       <Navigation />
-      <div className="container mx-auto p-8">
-        <div className="max-w-md mx-auto">
-          <h1 className="text-3xl font-bold mb-6">Sign Up</h1>
+      <div className="editorial-shell auth-shell">
+        <div className="auth-panel">
+          <h1 className="editorial-title auth-title">Sign Up</h1>
 
           {error && (
             <div className="mb-4 p-3 bg-red-100 text-red-700 border border-red-300 rounded">
@@ -45,7 +45,7 @@ function Signup() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="border rounded p-6 w-full">
+          <form onSubmit={handleSubmit}>
             <div className="mb-4">
               <label htmlFor="name" className="block mb-2 font-medium">
                 Name
@@ -56,7 +56,7 @@ function Signup() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full border rounded px-3 py-2"
+                className="editorial-field"
               />
             </div>
             <div className="mb-4">
@@ -69,7 +69,7 @@ function Signup() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full border rounded px-3 py-2"
+                className="editorial-field"
               />
             </div>
             <div className="mb-4">
@@ -85,7 +85,7 @@ function Signup() {
                 aria-describedby="password-requirements"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full border rounded px-3 py-2"
+                className="editorial-field"
               />
               <p id="password-requirements" className="mt-1 text-sm text-gray-500">
                 Use at least 8 characters with an uppercase letter, a lowercase letter, and a number.
@@ -94,13 +94,13 @@ function Signup() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-blue-600 text-white rounded px-4 py-2 hover:bg-blue-700 disabled:opacity-50"
+              className="editorial-button w-full justify-center"
             >
               {loading ? 'Creating account…' : 'Sign Up'}
             </button>
             <p className="mt-4 text-center">
               Already have an account?{' '}
-              <Link to="/login" state={state} className="text-blue-600 hover:underline">
+              <Link to="/login" state={state} className="editorial-link">
                 Login
               </Link>
             </p>

@@ -250,8 +250,14 @@ The M1 lint run reported nine errors and one warning. I4 added StoryCard prop va
 
 **Fix and verification.** The migration extracts missing observations directly from each stored version and records an evidence schema version. It retains existing observations and legacy claims. The replica-set test verifies that unprocessed versions acquire observations, subsequent runs skip processed versions, and historical replay writes no notification events. [Fixing commit](https://github.com/alihassann01/News-Intelligence-Platform/commit/e47e33c)
 
+## Review queue performance
+
+### Bug #20: Loading the review queue queried each story separately
+
+The queue read observations, related documents, and review history separately for every story with observations, then paginated the combined results. Adding more feeds increased database round trips even when the queue had few items. The queue now loads candidate observations and reviewed comparison IDs in batches. It still compares the eligible observations before pagination.
+
 ## Summary
 
-- **Total logged:** 19
-- **Fixed or verified locally:** 19
+- **Total logged:** 20
+- **Fixed or verified locally:** 20
 - **Open among logged bugs:** 0

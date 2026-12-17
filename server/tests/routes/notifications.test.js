@@ -38,7 +38,7 @@ test('concurrent follows and repeated removals are idempotent and scoped to the 
   }
   expect((await request(app).get('/api/follows').set('Authorization', auth())).body.follows).toEqual([]);
   const owned = await request(app).get('/api/follows').set('Authorization', auth(other));
-  expect(owned.body.follows).toMatchObject([{ kind: 'story', target: story.id }]);
+  expect(owned.body.follows).toMatchObject([{ kind: 'story', target: story.id, label: story.title }]);
   expect((await follow('topic', 'made-up')).status).toBe(400);
   expect((await follow('story', '000000000000000000000001')).status).toBe(404);
 });

@@ -4,10 +4,9 @@ const { DEFAULT_TOPIC } = require('../config/storyRules');
 const { queueStoryEvent } = require('./notificationOutbox');
 const ClaimReview = require('../models/ClaimReview');
 const Claim = require('../models/Claim');
-const ClaimObservation = require('../models/ClaimObservation');
 const ClaimFlag = require('../models/ClaimFlag');
 const Story = require('../models/Story');
-const { readEvidence } = require('./storyEvidence');
+const { readEvidence, readQueueComparisons, readRelatedComparisons } = require('./storyEvidence');
 const { NotFoundError, ConflictError, ValidationError } = require('../utils/errors');
 
 const verdictScores = { Verified: 100, Disputed: 40, Debunked: 0 };
@@ -40,18 +39,39 @@ async function reviewEvidence(storyId, evidence) {
     ...evidence,
     groups: evidence.groups.map((group) => ({
       ...group,
-      values: group.values.map((value) => {
-        const history = histories.get('verdict:' + value.id) ?? [];
-        return { ...value, history,
-          score: { ...value.score, effective: verdictScores[history[0]?.decision] ?? value.score.automatic }
-        };
-      })
+      values: group.values.map((value) => applyVerdictHistory(value, histories.get('verdict:' + value.id) ?? []))
     })),
     comparisons: evidence.comparisons.map((comparison) => ({
       ...comparison,
       history: histories.get('comparison:' + comparison.id) ?? []
     }))
   };
+}
+
+function applyVerdictHistory(value, history) {
+  return {
+    ...value, history,
+    score: { ...value.score, effective: verdictScores[history[0]?.decision] ?? value.score.automatic }
+  };
+}
+
+async function relatedReviewEvidence(story, groups) {
+  const pairs = await readRelatedComparisons(story._id, groups);
+  const ids = [...new Set(pairs.map(({ related }) => related.value.id))];
+  if (!ids.length) return pairs;
+
+  const rows = await ClaimReview.find({ kind: 'verdict', target: { $in: ids } }).populate('reviewer', 'name')
+    .sort({ version: -1, _id: -1 }).lean();
+  const histories = new Map();
+  for (const row of rows) {
+    if (!histories.has(row.target)) histories.set(row.target, []);
+    histories.get(row.target).push(serializeReview(row));
+  }
+  return pairs.map((pair) => ({
+    ...pair,
+    local: { ...pair.local, storyTitle: story.title },
+    related: { ...pair.related, value: applyVerdictHistory(pair.related.value, histories.get(pair.related.value.id) ?? []) }
+  }));
 }
 
 async function appendReview(fields, expectedVersion) {
@@ -103,14 +123,15 @@ async function recordComparison({ storyId, comparisonId, decision, note, reviewe
 }
 
 async function listReviewItems() {
-  const [flagged, storyIds, scopedFlags, lastVerdicts] = await Promise.all([
+  const [flagged, comparisons, scopedFlags, lastVerdicts, reviewedComparisons] = await Promise.all([
     Claim.find({ flagCount: { $gt: 0 } }).select('story text flags flagCount').lean(),
-    ClaimObservation.distinct('story'),
+    readQueueComparisons(),
     ClaimFlag.find().sort({ createdAt: 1 }).select('claim reason createdAt').lean(),
     ClaimReview.aggregate([
       { $match: { kind: 'verdict', claim: { $ne: null } } },
       { $group: { _id: '$claim', reviewedAt: { $max: '$createdAt' } } }
-    ])
+    ]),
+    ClaimReview.distinct('target', { kind: 'comparison' })
   ]);
   const reviewed = new Map(lastVerdicts.map(({ _id, reviewedAt }) => [String(_id), reviewedAt]));
   const flags = new Map();
@@ -135,13 +156,11 @@ async function listReviewItems() {
     }
   }
 
-  for (const storyId of storyIds) {
-    const evidence = await reviewEvidence(storyId, await readEvidence(storyId));
-    for (const comparison of evidence.comparisons) {
-      if (comparison.history.length) continue;
-      items.push({ id: comparison.id, type: 'comparison', storyId: String(storyId), createdAt: comparison.createdAt,
-        text: comparison.evidence[0]?.excerpt });
-    }
+  const decided = new Set(reviewedComparisons);
+  for (const comparison of comparisons) {
+    if (decided.has(comparison.id)) continue;
+    items.push({ id: comparison.id, type: 'comparison', storyId: comparison.storyId, createdAt: comparison.createdAt,
+      text: comparison.evidence[0]?.excerpt });
   }
 
   const stories = await Story.find({ _id: { $in: [...new Set(items.map((item) => item.storyId))] } })
@@ -152,4 +171,4 @@ async function listReviewItems() {
   );
 }
 
-module.exports = { verdictScores, isTarget, reviewEvidence, recordVerdict, recordComparison, listReviewItems };
+module.exports = { verdictScores, isTarget, reviewEvidence, relatedReviewEvidence, recordVerdict, recordComparison, listReviewItems };

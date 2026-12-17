@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
+import EditorialInbox from '../components/EditorialInbox';
 import Navigation from '../components/Navigation';
 import ResourceError from '../components/ResourceError';
 import ClaimPanel from '../components/ClaimPanel';
@@ -14,9 +15,9 @@ function SelectedReview({ item, onReview }) {
   const { catchup, stories } = useLiveUpdates();
   const result = useApiResource(load, catchup + ':' + (stories.get(item.storyId) ?? ''));
   return (
-    <div className="min-w-0">
+    <div className="editorial-panel min-w-0">
       <h2 className="text-xl font-semibold">{item.storyTitle ?? 'Selected story'}</h2>
-      <Link to={'/stories/' + item.storyId} className="text-blue-700 underline">Open story</Link>
+      <Link to={'/stories/' + item.storyId} className="editorial-link">Open story</Link>
       {item.reason && <p className="mt-2">Flag reason: {item.reason}</p>}
       {result.loading && <p role="status">Loading claim evidence...</p>}
       {!result.loading && result.error &&
@@ -42,10 +43,11 @@ export default function FactCheckDashboard() {
   return (
     <>
       <Navigation />
-      <main className="container mx-auto p-4 sm:p-8">
-        <h1 className="mb-4 text-3xl font-bold">Fact-Check Dashboard</h1>
+      <main className="editorial-shell">
+        <header className="page-intro"><h1 className="editorial-title">Fact Check</h1></header>
+        <EditorialInbox />
         <div className="grid gap-5 lg:grid-cols-[1fr_2fr]">
-          <section>
+          <section className="editorial-panel self-start">
             <h2 className="text-xl font-semibold">Review queue</h2>
             {queue.loading && !queue.data && <p role="status">Loading review queue...</p>}
             {!queue.loading && queue.error && <ResourceError message={apiMessage(queue.error, 'Could not load the review queue.')} onRetry={queue.reload} />}
@@ -54,7 +56,7 @@ export default function FactCheckDashboard() {
               <ol className="mt-2 space-y-2">
                 {items.map((item) => (
                   <li key={item.type + item.id}>
-                    <button type="button" className="w-full rounded border p-3 text-left hover:border-blue-600"
+                    <button type="button" className="queue-item"
                       aria-pressed={item.id === selected?.id} onClick={() => setSelected(item)}>
                       <span className="block text-sm font-medium">{item.type === 'flag' ? 'Flagged claim' : 'Candidate conflict'}</span>
                       <span className="block break-words">{item.text}</span>
@@ -71,7 +73,9 @@ export default function FactCheckDashboard() {
               </nav>
             )}
           </section>
-          {selected && <SelectedReview key={selected.type + selected.id} item={selected} onReview={queue.reload} />}
+          {selected ? <SelectedReview key={selected.type + selected.id} item={selected} onReview={queue.reload} /> : items.length > 0 && (
+            <p className="editorial-empty self-start">Select a queue item to inspect the evidence.</p>
+          )}
         </div>
       </main>
     </>

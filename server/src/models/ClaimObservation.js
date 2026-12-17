@@ -22,5 +22,6 @@ const observationSchema = new mongoose.Schema({
 
 observationSchema.index({ articleVersion: 1, excerptKey: 1 }, { unique: true });
 observationSchema.index({ story: 1, claim: 1 });
+observationSchema.index({ referenceDates: 1 });
 
 module.exports = mongoose.model('ClaimObservation', observationSchema);

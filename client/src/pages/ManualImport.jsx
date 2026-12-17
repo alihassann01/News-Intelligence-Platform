@@ -7,7 +7,7 @@ import { useAuth } from '../context/useAuth';
 import { useApiResource } from '../hooks/useApiResource';
 import { apiMessage } from '../utils/presentation';
 
-const fieldClass = 'rounded border px-3 py-2 font-normal';
+const fieldClass = 'editorial-field';
 
 export default function ManualImport() {
   const { user } = useAuth();
@@ -54,8 +54,8 @@ export default function ManualImport() {
   return (
     <>
       <Navigation />
-      <main className="container mx-auto max-w-3xl p-4 sm:p-8">
-        <h1 className="mb-5 text-3xl font-bold">Import an article</h1>
+      <main className="editorial-shell notification-page">
+        <h1 className="editorial-title mb-5">Import an article</h1>
         {loading && <p role="status">Loading manual sources...</p>}
         {!loading && error && <ResourceError message={apiMessage(error, 'Could not load manual sources.')} onRetry={reload} />}
         {!loading && !error && sources.length === 0 && (
@@ -66,7 +66,7 @@ export default function ManualImport() {
         )}
 
         {!loading && !error && sources.length > 0 && (
-          <form onSubmit={submit} className="rounded-lg border bg-white p-4">
+          <form onSubmit={submit} className="editorial-panel">
             <fieldset disabled={busy} className="grid gap-4">
               <label className="grid gap-1 text-sm font-medium">
                 Manual source
@@ -91,14 +91,14 @@ export default function ManualImport() {
                 Article content
                 <textarea name="content" required rows={8} maxLength={50000} className={fieldClass} />
               </label>
-              <button type="submit" className="justify-self-start rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50">
+              <button type="submit" className="editorial-button justify-self-start">
                 {busy ? 'Importing article...' : 'Import article'}
               </button>
             </fieldset>
             {submitError && <p role="alert" className="mt-3 text-sm text-red-700">{submitError}</p>}
             {notice && (
               <p role="status" className="mt-3 text-sm text-gray-700">
-                {notice} <Link to="/stories" className="text-blue-700 underline">Browse stories</Link>
+                {notice} <Link to="/stories" className="editorial-link">Browse stories</Link>
               </p>
             )}
           </form>

@@ -32,4 +32,7 @@ export const login = (email, password) =>
 
 export const getMe = (signal) => api.get('/auth/me', { signal });
 
+export const findAccount = (email) => api.get('/auth/users/lookup', { params: { email } });
+export const updateAccountRole = (id, role) => api.put('/auth/users/' + id + '/role', { role });
+
 export default api;

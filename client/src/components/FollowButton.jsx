@@ -26,7 +26,7 @@ export default function FollowButton({ kind, target }) {
   return (
     <div className="mt-3">
       <button type="button" onClick={error ? reload : toggle} disabled={busy || loading}
-        className="rounded border border-blue-700 px-3 py-2 text-sm text-blue-700 disabled:opacity-40">
+        className="editorial-outline">
         {error ? 'Retry follow status' : (following ? 'Unfollow ' : 'Follow ') + kind}
       </button>
       {error && <p role="alert" className="text-sm text-red-700">{apiMessage(error, 'Could not load follow status.')}</p>}

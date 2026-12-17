@@ -1,10 +1,11 @@
 const mongoose = require('mongoose');
+const User = require('../models/User');
 const Follow = require('../models/Follow');
 const Notification = require('../models/Notification');
 const OutboxEvent = require('../models/OutboxEvent');
 
-async function queueStoryEvent(story, type, message, session) {
-  await new OutboxEvent({ type, story: story._id, topic: story.topic, message }).save({ session });
+async function queueStoryEvent(story, type, message, session, audienceRole) {
+  await new OutboxEvent({ type, story: story._id, topic: story.topic ?? "other", message, audienceRole }).save({ session });
 }
 
 async function deliverNextEvent() {
@@ -16,7 +17,9 @@ async function deliverNextEvent() {
 
     // Claim the event inside the same transaction as its notifications.
     await OutboxEvent.updateOne({ _id: event._id }, { $set: { processedAt: new Date() } }, { session });
-    const users = await Follow.distinct('user', {
+    const users = event.audienceRole
+      ? await User.distinct('_id', { role: event.audienceRole }).session(session)
+      : await Follow.distinct('user', {
       createdAt: { $lte: event.createdAt },
       $or: [{ kind: 'story', target: String(event.story) }, { kind: 'topic', target: event.topic }]
     }).session(session);

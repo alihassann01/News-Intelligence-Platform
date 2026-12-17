@@ -34,9 +34,9 @@ function Login() {
   return (
     <>
       <Navigation />
-      <div className="container mx-auto p-8">
-        <div className="max-w-md mx-auto">
-          <h1 className="text-3xl font-bold mb-6">Login</h1>
+      <div className="editorial-shell auth-shell">
+        <div className="auth-panel">
+          <h1 className="editorial-title auth-title">Login</h1>
 
           {state?.expired && <p className="mb-4" role="status">Your session expired. Sign in again to continue.</p>}
 
@@ -46,7 +46,7 @@ function Login() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="border rounded p-6 w-full">
+          <form onSubmit={handleSubmit}>
             <div className="mb-4">
               <label htmlFor="email" className="block mb-2 font-medium">
                 Email
@@ -57,7 +57,7 @@ function Login() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full border rounded px-3 py-2"
+                className="editorial-field"
               />
             </div>
             <div className="mb-4">
@@ -70,19 +70,19 @@ function Login() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full border rounded px-3 py-2"
+                className="editorial-field"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-blue-600 text-white rounded px-4 py-2 hover:bg-blue-700 disabled:opacity-50"
+              className="editorial-button w-full justify-center"
             >
               {loading ? 'Logging in…' : 'Login'}
             </button>
             <p className="mt-4 text-center">
               Don&apos;t have an account?{' '}
-              <Link to="/signup" state={state} className="text-blue-600 hover:underline">
+              <Link to="/signup" state={state} className="editorial-link">
                 Sign up
               </Link>
             </p>

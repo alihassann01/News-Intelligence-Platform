@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import Navigation from '../components/Navigation';
 import ResourceError from '../components/ResourceError';
 import FollowButton from '../components/FollowButton';
@@ -9,12 +10,29 @@ import { getStories } from '../api/stories';
 import { useApiResource } from '../hooks/useApiResource';
 import { apiMessage } from '../utils/presentation';
 
+const rankings = [
+  { id: 'latest', label: 'Latest', hint: 'Most recently updated first.' },
+  { id: 'followed', label: 'Most followed', hint: 'Ranked by current story follows created in the selected period.' },
+  { id: 'covered', label: 'Most covered', hint: 'Ranked by how many different publishers reported on each active story.' }
+];
+const periods = [
+  { id: 'all', label: 'All time' },
+  { id: 'day', label: 'Past 24 hours' },
+  { id: 'week', label: 'Past week' },
+  { id: 'month', label: 'Past month' },
+  { id: 'year', label: 'Past year' }
+];
+
 export default function StoryFeed() {
   const [search, setSearch] = useState('');
-  const [query, setQuery] = useState({ page: 1, search: '', topic: '' });
+  const [params, setParams] = useSearchParams();
+  const topic = params.get('topic') ?? '';
+  const ranking = rankings.find(({ id }) => id === params.get('sort')) ?? rankings[0];
+  const period = periods.some(({ id }) => id === params.get('period')) ? params.get('period') : 'all';
+  const [query, setQuery] = useState({ page: 1, search: '' });
   const load = useCallback(
-    (signal) => getStories(query.page, query.search, query.topic, signal),
-    [query]
+    (signal) => getStories(query.page, query.search, topic, signal, { sort: ranking.id, period }),
+    [query, topic, ranking.id, period]
   );
   const { user } = useAuth();
   const { catchup, feed } = useLiveUpdates();
@@ -29,55 +47,83 @@ export default function StoryFeed() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const changeTopic = (event) => setQuery({ search: search.trim(), topic: event.target.value, page: 1 });
+  const changeFilter = (key, value) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    if (key === 'sort' && value !== 'latest' && !next.has('period')) next.set('period', 'week');
+    setParams(next);
+    setQuery({ search: search.trim(), page: 1 });
+  };
   const changePage = (offset) => setQuery((current) => ({ ...current, page: current.page + offset }));
 
   return (
     <>
       <Navigation />
-      <main className="container mx-auto p-4 sm:p-8">
-        <h1 className="text-3xl font-bold">Breaking Stories</h1>
-        <p className="mt-1 text-sm text-gray-600">Most recently updated first</p>
+      <main className="editorial-shell">
+        <header className="page-intro feed-intro">
+          <div>
+            <h1 className="editorial-title">Stories</h1>
+            <p className="editorial-muted">{ranking.hint}</p>
+          </div>
+          <Link className="editorial-outline" to="/notifications">My updates <span aria-hidden="true">&rarr;</span></Link>
+        </header>
 
-        <div className="my-5 grid gap-3 sm:grid-cols-[2fr_1fr]">
+        <div className="discovery-controls">
+          <div role="group" aria-label="Story ranking" className="discovery-modes">
+            {rankings.map(({ id, label }) => (
+              <button type="button" key={id} aria-pressed={ranking.id === id} onClick={() => changeFilter('sort', id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <label className="discovery-period">
+            <span>Story activity</span>
+            <select value={period} className="editorial-field" onChange={(event) => changeFilter('period', event.target.value)}>
+              {periods.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+
+        <div className="feed-filters">
           <label className="grid gap-1 text-sm font-medium">
             Search stories
             <input type="search" maxLength={100} value={search} onChange={(event) => setSearch(event.target.value)}
-              className="rounded border px-3 py-2 font-normal" />
+              className="editorial-field" placeholder="Search by headline" />
           </label>
           <label className="grid gap-1 text-sm font-medium">
             Topic
-            <select value={query.topic} onChange={changeTopic} className="rounded border bg-white px-3 py-2 font-normal">
+            <select value={topic} onChange={(event) => changeFilter('topic', event.target.value)} className="editorial-field">
               <option value="">All topics</option>
               {topics.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
         </div>
 
-        {query.topic && user.role !== 'Admin' && <FollowButton key={query.topic} kind="topic" target={query.topic} />}
+        {topic && user.role !== 'Admin' && <FollowButton key={topic} kind="topic" target={topic} />}
 
         {loading && !data && <p role="status">Loading stories...</p>}
         {!loading && error && <ResourceError message={apiMessage(error, 'Could not load stories.')} onRetry={reload} />}
         {!loading && !error && stories.length === 0 && (
-          <p className="text-gray-600">{query.search || query.topic ? 'No stories match these filters.' : 'No stories have been imported yet.'}</p>
+          <p className="editorial-empty">{query.search || topic || period !== 'all' ? 'No stories match these filters.' : 'No stories have been imported yet.'}</p>
         )}
 
         {!error && stories.length > 0 && (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {stories.map((story) => (
-                <StoryCard key={story.id} story={story} topicLabel={topics.find(({ id }) => id === story.topic)?.label} />
+            <div className="story-grid">
+              {stories.map((story, index) => (
+                <StoryCard key={story.id} story={story} featured={index === 0 && query.page === 1 && !query.search && !topic} topicLabel={topics.find(({ id }) => id === story.topic)?.label} />
               ))}
             </div>
 
             <nav aria-label="Story pages" className="mt-8 flex flex-wrap items-center justify-between gap-2">
               <button onClick={() => changePage(-1)} disabled={query.page <= 1}
-                className="rounded border px-4 py-2 hover:bg-gray-100 disabled:opacity-40">Previous</button>
+                className="editorial-outline">Previous</button>
               <span className="text-sm text-gray-600">
                 Page {pagination.currentPage} of {pagination.totalPages} ({pagination.totalItems} total)
               </span>
               <button onClick={() => changePage(1)} disabled={query.page >= pagination.totalPages}
-                className="rounded border px-4 py-2 hover:bg-gray-100 disabled:opacity-40">Next</button>
+                className="editorial-outline">Next</button>
             </nav>
           </>
         )}

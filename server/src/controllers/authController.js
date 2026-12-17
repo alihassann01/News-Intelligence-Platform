@@ -99,6 +99,18 @@ exports.getMe = async (req, res, next) => {
   }
 };
 
+// GET /api/auth/users/lookup (Admin only)
+exports.findAccount = async (req, res) => {
+  const { email } = req.query;
+  if (typeof email !== 'string' || email.trim().length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    throw new ValidationError('Enter a valid email address');
+  }
+  const user = await User.findOne({ email: email.trim().toLowerCase() }).select('name email role');
+  if (!user) throw new NotFoundError('User not found');
+  res.set('Cache-Control', 'no-store').json({ user: user.toJSON() });
+};
+
 // PUT /api/auth/users/:id/role  (Admin only)
 exports.updateRole = async (req, res, next) => {
   try {

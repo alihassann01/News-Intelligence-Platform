@@ -4,7 +4,7 @@ const { readBody } = require('../middleware/validateRequest');
 const Story = require('../models/Story');
 const { NotFoundError, ValidationError } = require('../utils/errors');
 const { flagClaim } = require('../services/claimFlagging');
-const { verdictScores, isTarget, reviewEvidence, recordVerdict } = require('../services/claimReview');
+const { verdictScores, isTarget, reviewEvidence, relatedReviewEvidence, recordVerdict } = require('../services/claimReview');
 const parseHttpUrl = require('../utils/parseHttpUrl');
 
 // GET /api/stories/:id/claims
@@ -26,8 +26,9 @@ exports.getStoryClaims = async (req, res, next) => {
     }
 
     const { groups, comparisons, corrections, pending } = evidence;
+    const relatedComparisons = await relatedReviewEvidence(story, groups);
     res.status(200).json({
-      groups, comparisons, corrections, pending,
+      groups, comparisons, corrections, pending, relatedComparisons,
       claims: claims.map((c) => ({
         id: c._id.toString(),
         text: c.text,

@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Navigation from '../components/Navigation';
 import { useAuth } from '../context/useAuth';
 
@@ -20,10 +20,10 @@ function Profile() {
   return (
     <>
       <Navigation />
-      <div className="container mx-auto p-8">
-        <div className="max-w-md mx-auto">
-          <h1 className="text-3xl font-bold mb-6">Your Profile</h1>
-          <div className="border rounded p-6">
+      <div className="editorial-shell auth-shell">
+        <div className="auth-panel">
+          <h1 className="editorial-title auth-title">Your Profile</h1>
+          <div className="space-y-3">
             <div className="mb-4">
               <p className="text-sm text-gray-500 mb-1">Name</p>
               <p className="font-medium">{user.name}</p>
@@ -42,6 +42,12 @@ function Profile() {
                 {user.role}
               </span>
             </div>
+            <nav aria-label="Account actions" className="flex flex-wrap gap-2">
+              <Link className="editorial-outline" to="/stories">Browse stories</Link>
+              {user.role === 'Admin' && <Link className="editorial-outline" to="/admin/sources">Administration</Link>}
+              {user.role === 'Fact-Checker' && <Link className="editorial-outline" to="/fact-check">Review queue</Link>}
+              {user.role !== 'Admin' && <Link className="editorial-outline" to="/notifications">Updates and follows</Link>}
+            </nav>
             <button
               onClick={handleLogout}
               className="w-full border border-red-500 text-red-500 rounded px-4 py-2 hover:bg-red-50 transition-colors"
