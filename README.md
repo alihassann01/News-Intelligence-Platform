@@ -2,6 +2,13 @@
 
 A full-stack news intelligence system for aggregating articles, tracking evolving stories, detecting conflicting claims, and enabling community-driven fact-checking.
 
+## Live demo and release
+
+- [Open the public Stories feed](https://news-intelligence-platform-1-ic4f.onrender.com/stories)
+- [Check API readiness](https://news-intelligence-platform-518w.onrender.com/api/ready)
+- [v1.1.0 source](https://github.com/alihassann01/News-Intelligence-Platform/tree/v1.1.0) at commit ba48838
+- [Original v1.0 assignment release](https://github.com/alihassann01/News-Intelligence-Platform/tree/v1.0)
+
 ## Team Members
 - **Ali Hassan** (Backend foundation and current implementation) — GitHub: @alihassann01
 - **Zakir** (Frontend foundation and PR reviewer) — GitHub: @zakirwali1122-debug
@@ -82,9 +89,12 @@ The two-hour default does not shorten tokens issued earlier. If you need to inva
 | POST | `/api/sources/:id/ingest` | Admin | Ingest articles from a pull source |
 | GET | `/api/ingestion-runs` | Admin | View persistent ingestion run history |
 | GET | `/api/security-events` | Admin | View sanitized sign-in and access events |
-| GET | `/api/stories` | Bearer | List stories (paginated, searchable) |
-| GET | `/api/stories/:id` | Bearer | Story detail with articles |
-| GET | `/api/stories/:id/claims` | Bearer | Claims for a story |
+| GET | `/api/stories` | Public, except `sort=impact` | List stories with search, sorting, and pagination. Hall of Fame requires a session. |
+| GET | `/api/stories/:id` | Public | Story detail with articles and timeline |
+| GET | `/api/stories/:id/claims` | Public | Claims and comparisons for a story |
+| PUT, DELETE | `/api/stories/:id/impact` | Admin | Assess impact, approve an eligible story, or clear the assessment |
+| GET | `/api/stories/:id/explainer` | Bearer | Read published explainer. Fact-Checkers also receive the private draft. |
+| PUT, POST | `/api/stories/:id/explainer` and its research and publish routes | Fact-Checker | Save, research, or publish an explainer |
 | POST | `/api/claims/:id/flag` | Reader or Fact-Checker | Flag a claim once within the five-per-UTC-day quota |
 | GET | `/api/claim-review/queue` | Fact-Checker | List pending flags and candidate conflicts |
 | POST | `/api/claim-review/comparisons/:id` | Fact-Checker | Record a comparison decision |
@@ -98,7 +108,15 @@ The two-hour default does not shorten tokens issued earlier. If you need to inva
 
 See [API documentation](docs/API.md) for request and response details.
 
+## Render deployment
+
+Configure both Render services from `main`. The frontend is a Static Site with root `client`, build command `npm ci && npm run build`, publish directory `dist`, and a rewrite from `/*` to `/index.html`. Set `VITE_API_BASE_URL=https://news-intelligence-platform-518w.onrender.com/api` before building the client.
+
+The backend is a Node Web Service with root `server`, build command `npm ci --omit=dev`, start command `npm start`, and health check `/api/ready`. Configure `NODE_ENV=production`, `CORS_ORIGINS=https://news-intelligence-platform-1-ic4f.onrender.com`, and private `MONGODB_URI` and `JWT_SECRET` values. Allow the service's outbound IP ranges in Atlas. Configure `GEMINI_API_KEY` and `EDITORIAL_AI_ENABLED=true` on the backend if scheduled editorial assistance is enabled. Free Render instances can sleep, pausing background work until the service wakes.
+
 ## Release verification
+
+The v1.1.0 code passed 164 backend tests in 16 suites, frontend lint, and the frontend production build. A signed-out browser confirmed that Stories loads on Render and Hall of Fame redirects to sign-in.
 
 Run `npm.cmd test -- --runInBand` and `npm.cmd run bench:release` from `server/`. Run `npm.cmd run lint` and `npm.cmd run build` from `client/`. To reproduce the live check, sign in as a Reader and a Fact-Checker in separate browser profiles. Follow the same story and topic as the Reader, publish an evidence-backed verdict as the Fact-Checker, and confirm the update and single notification in the Reader session.
 
@@ -124,7 +142,7 @@ The migration restores canonical article URLs, missing links, and version-linked
 ## M4 following and live notifications
 
 - As a Reader or Fact-Checker, open a story and select **Follow story**. To follow a topic, select it in the Stories filter and choose **Follow topic**. Select the same control again to unfollow.
-- Open **Notifications** in the navigation to see new articles, conflicts, and verdicts for your follows. Use the read controls to clear the unread badge, and **Open story** to view an update.
+- Open **Updates** in the navigation to see new articles, conflicts, and verdicts for your follows. Use the read controls to clear the unread badge, and **Open story** to view an update.
 - Use one API instance for live broadcasts. When using a reverse proxy, route `/socket.io/`, including WebSocket upgrades, to the API. The server's CORS settings also apply to the live connection. If a connection drops, the browser reloads current data on reconnect and refreshes periodically while visible.
 
 ## M3 claim comparison and review
@@ -148,7 +166,7 @@ Run history stores per-article counts, status, and sanitized failure codes. Admi
 
 ## M1 status and verification
 
-M1 was merged into main in PR #11. Public signup creates a Reader; an Admin can assign roles; verdicts are restricted to Fact-Checkers. Story lists, story details, and story claims require sign-in. Opening a protected story link takes the user through sign-in and returns them to that story.
+M1 was merged into main in PR #11. Public signup creates a Reader, Admins assign roles, and Fact-Checkers publish verdicts. At M1, Stories required sign-in. PR #17 later opened the Stories feed, timeline, and claim comparison to visitors. Protected pages still return signed-in users to their original destination.
 
 | Check | Command | M1 result |
 |------|---------|-----------|

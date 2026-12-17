@@ -9,6 +9,8 @@ This document defines the complete API contract for the News Intelligence Platfo
 http://localhost:5000/api
 ```
 
+The deployed API base URL is `https://news-intelligence-platform-518w.onrender.com/api`. The [deployed frontend](https://news-intelligence-platform-1-ic4f.onrender.com) is allowed through the backend CORS setting.
+
 ## Service probes
 
 `GET /health` checks API liveness. `GET /ready` verifies that the database can accept transaction-backed traffic. It returns 200 with `{"status":"ready"}` for a writable replica set or sharded cluster, or 503 with `{"status":"unavailable"}` otherwise. Both probes are public and omit database connection details.
@@ -259,13 +261,17 @@ Severe consequences qualify with regional or widespread reach, or with immediate
 
 ---
 
+### Explainers
+
+A signed-in request to `GET /stories/:id/explainer` returns the published explainer. Fact-Checkers also receive the private draft. A Fact-Checker saves all four cited sections with `PUT /stories/:id/explainer`, can request Gemini suggestions with `POST /stories/:id/explainer/research`, and publishes a saved version with `POST /stories/:id/explainer/publish`. A changed or missing version returns 409. Published explainers appear in Hall of Fame only for stories with current eligible Admin approval.
+
 ### Claims and fact-check review
 
 #### Get Story Claims
 
 **GET /stories/:id/claims**
 
-Any signed-in user can read the following fields.
+Visitors and signed-in users can read the following fields. Flagging a claim and submitting a verdict still require the relevant authenticated role.
 
 | Field | Contents |
 |-------|----------|

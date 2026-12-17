@@ -58,6 +58,21 @@ res.json({ message: 'Claim flagged successfully', flagCount });
 
 The service reserves one slot in the user's UTC quota, enforces uniqueness by user and claim, saves the flag, and increments the count in a single transaction.
 
+## v1.1.0 verification
+
+The [tagged rollout](https://github.com/alihassann01/News-Intelligence-Platform/tree/v1.1.0) is commit ba48838. It adds guest Stories browsing and the two-stage Hall of Fame editorial workflow.
+
+| Check | Verified result |
+| --- | --- |
+| Backend unit and integration tests | 164 passed across 16 suites on temporary MongoDB databases. |
+| Client | Lint and production build passed. |
+| Browser workflow | Isolated browser testing covered Admin approval, private editing, and Fact-Checker publication. The scheduled Gemini workflow was tested with mocked responses. |
+| Live browser | The [deployed Stories feed](https://news-intelligence-platform-1-ic4f.onrender.com/stories) loaded without a session. Hall of Fame redirected the same visitor to sign-in. |
+| API and notifications | [Deployed readiness](https://news-intelligence-platform-518w.onrender.com/api/ready) returned 200. Isolated WebSocket checks verified authenticated, role-targeted delivery and a single durable notification. |
+| Performance | Local benchmark with 1,000 stories returned 16 ms p95 for the feed and 145 ms p95 for article processing over 30 samples. |
+
+The original release checks below document the v1.0 baseline.
+
 ## Executed acceptance cases
 
 The release regression run passed 154 tests across 15 Jest suites. Frontend lint and production build passed. The checks ran on Windows on 16 December 2026 with a temporary MongoDB replica set unless noted. Earlier milestone evidence and its commits are in the [progress log](../PROGRESS_LOG.md).
@@ -115,4 +130,4 @@ The history at readiness commit `71d3174` contains 44 non-merge commits under th
 
 ## Handoff
 
-Use the [README](../README.md) for clean installation, MongoDB replica-set setup, migrations, and the local verification commands. Keep the original data backup and validate a restored copy before running a migration. The source snapshot and accompanying PDFs form the local handoff. Apply the final `v1.0` tag to the accepted main commit after M5 merges.
+Use the [README](../README.md) for clean installation, MongoDB replica-set setup, migrations, and the local verification commands. Keep the original data backup and validate a restored copy before running a migration. The source snapshot and accompanying PDFs form the local handoff. The accepted M5 commit was tagged [v1.0](https://github.com/alihassann01/News-Intelligence-Platform/tree/v1.0) at 37b0634. The updated submission uses [v1.1.0](https://github.com/alihassann01/News-Intelligence-Platform/tree/v1.1.0) at ba48838.
