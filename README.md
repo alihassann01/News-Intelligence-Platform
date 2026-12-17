@@ -122,7 +122,7 @@ Run `npm.cmd test -- --runInBand` and `npm.cmd run bench:release` from `server/`
 
 See the [release report](docs/RELEASE-VERIFICATION.md) for the test table, setup, screenshots, and performance sample.
 
-![Riverside story timeline on a 360 px screen](docs/screenshots/riverside-mobile.png)
+![Updated Stories feed on the deployed site, viewed without signing in](docs/screenshots/stories-live.png)
 
 ## Legacy data rehearsal
 
