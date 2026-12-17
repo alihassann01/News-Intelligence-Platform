@@ -9,7 +9,7 @@ const notificationSchema = new mongoose.Schema({
   type: {
     type: String,
     required: true,
-    enum: ['NEW_STORY', 'STORY_UPDATE', 'CLAIM_VERDICT', 'CLAIM_CONFLICT', 'SYSTEM']
+    enum: ['NEW_STORY', 'STORY_UPDATE', 'CLAIM_VERDICT', 'CLAIM_CONFLICT', 'IMPACT_SUGGESTED', 'EXPLAINER_REQUESTED', 'EXPLAINER_READY', 'SYSTEM']
   },
   message: {
     type: String,

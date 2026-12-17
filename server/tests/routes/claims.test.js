@@ -11,6 +11,7 @@ const NewsSource = require('../../src/models/NewsSource');
 const User = require('../../src/models/User');
 const generateToken = require('../../src/utils/generateToken');
 const OutboxEvent = require('../../src/models/OutboxEvent');
+const { importArticle } = require('../../src/services/ingestionService');
 const { flagClaim } = require('../../src/services/claimFlagging');
 
 let adminToken;
@@ -85,6 +86,52 @@ describe('Claims routes', () => {
       expect(res.body.claims).toHaveLength(1);
       expect(res.body.claims[0].text).toBe('Riverside officials confirmed 26 households evacuated on 2025-01-10.');
       expect(res.body.claims[0].verdict).toBe('Unverified');
+    });
+
+    it('shows new conflicting reports on both story pages without moving either verdict', async () => {
+      const rival = await NewsSource.create({
+        name: 'Riverside Chronicle', type: 'Manual', originGroup: 'Independent Regional News'
+      });
+      const getClaims = (id) => request(app).get('/api/stories/' + id + '/claims')
+        .set('Authorization', 'Bearer ' + readerToken).expect(200);
+      const publish = (id, selectedValue, verdict) => request(app).post('/api/claims/' + id + '/verdict')
+        .set('Authorization', 'Bearer ' + factCheckerToken)
+        .send({ valueId: selectedValue, verdict, note: 'Checked original records', evidenceUrl: 'https://example.test/report', expectedVersion: 0 })
+        .expect(200);
+      const ingest = (headline, value, origin, date = '2025-01-10T02:00:00Z') =>
+        importArticle(origin.id, {
+          title: headline,
+          url: 'https://example.test/' + headline.toLowerCase().replaceAll(' ', '-'),
+          content: 'Riverside officials confirmed ' + value + ' households evacuated on 2025-01-10.',
+          publishedDate: date
+        });
+
+      await publish(claimId, valueId, 'Disputed');
+      expect((await getClaims(storyId)).body.relatedComparisons).toEqual([]);
+      await ingest('Local Riverside Flood Evacuation', 31, rival);
+      const otherStory = await Story.findOne({ title: 'Local Riverside Flood Evacuation' });
+      expect(otherStory.id).not.toBe(storyId);
+      const otherClaim = await Claim.findOne({ story: otherStory.id, text: /31 households/ });
+      const otherValue = (await getClaims(otherStory.id)).body.groups.find(({ unit }) => unit === 'households').values[0];
+      await publish(otherClaim.id, otherValue.id, 'Verified');
+
+      const sharedOrigin = await NewsSource.create({
+        name: 'Regional Wire Copy', type: 'Manual', originGroup: 'Independent Desk'
+      });
+      await ingest('Emergency Shelter Briefing', 38, sharedOrigin);
+      await ingest('Recovery Assessment Report', 42, rival, '2025-01-18T02:00:00Z');
+
+      const [first, second] = await Promise.all([getClaims(storyId), getClaims(otherStory.id)]);
+      expect(first.body.relatedComparisons).toHaveLength(1);
+      const [comparison] = first.body.relatedComparisons;
+      expect(comparison.local.value).toMatchObject({ value: '26', history: [{ decision: 'Disputed' }] });
+      expect(comparison.related.value).toMatchObject({ value: '31', history: [{ decision: 'Verified' }] });
+      expect(second.body.relatedComparisons).toHaveLength(2);
+      const reciprocal = second.body.relatedComparisons.find(({ id }) => id === comparison.id);
+      expect(reciprocal.local.storyId).toBe(otherStory.id);
+      expect(reciprocal.related.storyId).toBe(storyId);
+      expect(first.body.comparisons).toEqual([]);
+      expect(await Article.countDocuments({ story: otherStory.id })).toBe(1);
     });
 
     it('returns 404 for unknown story', async () => {

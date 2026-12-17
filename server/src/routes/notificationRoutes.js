@@ -7,17 +7,20 @@ const { NotFoundError, ValidationError } = require('../utils/errors');
 router.use(authenticate);
 
 router.get('/', async (req, res) => {
-  const { page = '1' } = req.query;
+  const { page = '1', editorial } = req.query;
   if (typeof page !== 'string' || !/^[1-9][0-9]{0,5}$/.test(page)) {
     throw new ValidationError('Page must be a positive integer of at most 6 digits');
   }
   const currentPage = Number(page);
-  const user = req.user._id;
+  const filter = { user: req.user._id };
+  if (editorial === 'true') {
+    filter.type = { $in: ['IMPACT_SUGGESTED', 'EXPLAINER_REQUESTED', 'EXPLAINER_READY'] };
+  }
   const limit = 20;
   const [rows, totalItems] = await Promise.all([
-    Notification.find({ user }).sort({ createdAt: -1, _id: -1 })
+    Notification.find(filter).sort({ createdAt: -1, _id: -1 })
       .skip((currentPage - 1) * limit).limit(limit).lean(),
-    Notification.countDocuments({ user })
+    Notification.countDocuments(filter)
   ]);
   res.json({
     notifications: rows.map(({ _id, type, message, relatedStory, isRead, createdAt }) =>

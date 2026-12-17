@@ -3,8 +3,8 @@ import PropTypes from 'prop-types';
 import { createSource, ingestSource, updateSource } from '../api/sources';
 import { apiMessage } from '../utils/presentation';
 
-const inputClass = 'rounded border px-3 py-2 font-normal';
-const actionClass = 'rounded bg-blue-700 px-4 py-2 text-white hover:bg-blue-800 disabled:opacity-50';
+const inputClass = 'editorial-field';
+const actionClass = 'editorial-button';
 
 const sourceShape = PropTypes.shape({
   id: PropTypes.string.isRequired,
@@ -78,7 +78,7 @@ export function CreateSourceForm({ onCreated }) {
   };
 
   return (
-    <form onSubmit={submit} className="rounded-lg border bg-white p-4">
+    <form onSubmit={submit} className="editorial-panel">
       <h2 className="mb-3 text-lg font-semibold">Add a source</h2>
       <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-sm font-medium">
@@ -161,7 +161,7 @@ export function SourceCard({ source, onUpdated, onIngestionFinished }) {
   };
 
   return (
-    <article className="rounded-lg border bg-white p-4">
+    <article className="editorial-panel">
       <h3 className="text-lg font-semibold">{source.name}</h3>
       <p className="text-sm text-gray-600">
         {source.type === 'API' ? 'JSON API' : source.type} &middot; {source.isActive ? 'Active' : 'Inactive'}
@@ -172,7 +172,7 @@ export function SourceCard({ source, onUpdated, onIngestionFinished }) {
         <fieldset disabled={Boolean(busy)} className="grid gap-3 sm:grid-cols-2">
           <SourceSettings source={source} />
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-            <button type="submit" className="rounded border px-4 py-2 hover:bg-gray-100 disabled:opacity-50">
+            <button type="submit" className="editorial-outline">
               {busy === 'save' ? 'Saving...' : 'Save settings'}
             </button>
             {source.type !== 'Manual' && (

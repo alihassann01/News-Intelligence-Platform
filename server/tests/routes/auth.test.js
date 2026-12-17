@@ -157,6 +157,18 @@ describe('Auth routes', () => {
       targetId = reader._id.toString();
     });
 
+    it('lets only Admins look up another account by exact email', async () => {
+      const lookup = (token, email) => request(app).get('/api/auth/users/lookup')
+        .query({ email }).set('Authorization', 'Bearer ' + token);
+      const response = await lookup(adminToken, readerUser.email.toUpperCase());
+      expect(response.status).toBe(200);
+      expect(response.body.user).toMatchObject({ id: targetId, role: 'Reader' });
+      expect(response.body.user.password).toBeUndefined();
+      expect((await lookup(generateToken(targetId, 'Reader'), readerUser.email)).status).toBe(403);
+      expect((await lookup(adminToken, 'missing@example.test')).status).toBe(404);
+      expect((await lookup(adminToken, 'invalid')).status).toBe(400);
+    });
+
     it('lets an Admin change another user role', async () => {
       const res = await request(app)
         .put(`/api/auth/users/${targetId}/role`)

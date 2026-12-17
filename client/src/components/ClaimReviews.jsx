@@ -3,8 +3,8 @@ import PropTypes from 'prop-types';
 import { decideComparison, flagClaim, setVerdict } from '../api/claims';
 import { apiMessage, externalArticleUrl, formatDateTime } from '../utils/presentation';
 
-const fieldClass = 'w-full rounded border px-3 py-2';
-const buttonClass = 'rounded bg-blue-700 px-4 py-2 text-sm text-white disabled:opacity-50';
+const fieldClass = 'editorial-field';
+const buttonClass = 'editorial-button';
 
 function useSubmission(onSaved) {
   const [busy, setBusy] = useState(false);
@@ -35,20 +35,20 @@ function Feedback({ feedback }) {
 }
 Feedback.propTypes = { feedback: PropTypes.shape({ ok: PropTypes.bool, message: PropTypes.string }) };
 
-export function FlagForm({ claimId, onSaved }) {
+export function FlagForm({ claimId, onSaved, label = 'Flag this claim' }) {
   const { busy, feedback, submit } = useSubmission(onSaved);
   return (
     <details className="mt-2">
-      <summary className="cursor-pointer text-sm text-blue-700">Flag this claim</summary>
+      <summary className="cursor-pointer text-sm editorial-link">{label}</summary>
       <form className="mt-2 grid gap-2" onSubmit={(event) => submit(event, ({ reason }) => flagClaim(claimId, reason), 'Flag submitted.')}>
-        <label className="block text-sm">Reason<textarea name="reason" required maxLength={500} className={fieldClass} /></label>
+        <label className="block text-sm">Reason<textarea name="reason" placeholder="Explain what should be checked" required maxLength={500} className={fieldClass} /></label>
         <button disabled={busy} className={buttonClass}>{busy ? 'Sending...' : 'Send flag'}</button>
         <Feedback feedback={feedback} />
       </form>
     </details>
   );
 }
-FlagForm.propTypes = { claimId: PropTypes.string.isRequired, onSaved: PropTypes.func.isRequired };
+FlagForm.propTypes = { claimId: PropTypes.string.isRequired, onSaved: PropTypes.func.isRequired, label: PropTypes.string };
 
 export function VerdictForm({ claimId, valueId, version, onSaved }) {
   const { busy, feedback, submit } = useSubmission(onSaved);
@@ -108,7 +108,7 @@ export function ReviewHistory({ history }) {
               <p className="font-medium">{entry.decision} &middot; {entry.reviewer?.name || 'Reviewer'}</p>
               <p className="text-gray-600">{formatDateTime(entry.reviewedAt)}</p>
               <p className="break-words">{entry.note}</p>
-              {link && <a href={link} target="_blank" rel="noreferrer" className="text-blue-700 underline">Evidence source</a>}
+              {link && <a href={link} target="_blank" rel="noreferrer" className="editorial-link">Evidence source</a>}
             </li>
           );
         })}

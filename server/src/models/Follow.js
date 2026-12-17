@@ -7,6 +7,6 @@ const followSchema = new mongoose.Schema({
 }, { timestamps: { createdAt: true, updatedAt: false } });
 
 followSchema.index({ user: 1, kind: 1, target: 1 }, { unique: true });
-followSchema.index({ kind: 1, target: 1, createdAt: 1 });
+followSchema.index({ target: 1, kind: 1, createdAt: 1 });
 
 module.exports = mongoose.model('Follow', followSchema);

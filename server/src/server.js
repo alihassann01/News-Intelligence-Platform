@@ -8,6 +8,8 @@ const { startOutboxWorker } = require('./services/notificationOutbox');
 const { attachLiveUpdates } = require('./services/liveUpdates');
 const { startIngestionScheduler } = require('./services/ingestionScheduler');
 
+const { startEditorialWorker } = require('./services/editorialWorker');
+
 async function start() {
   if (!process.env.JWT_SECRET?.trim()) throw new Error('JWT_SECRET is required to start the API');
   const schedule = readIngestionSchedule();
@@ -17,6 +19,7 @@ async function start() {
   const live = attachLiveUpdates(server);
   const stopOutbox = startOutboxWorker(live.publish);
   server.listen(port, () => console.log('Server running on port ' + server.address().port));
+  const stopEditorial = startEditorialWorker();
   const stopScheduler = startIngestionScheduler(schedule);
 
   let closing = false;
@@ -24,7 +27,7 @@ async function start() {
     if (closing) return;
     closing = true;
     try {
-      await Promise.all([stopScheduler(), stopOutbox(), live.close()]);
+      await Promise.all([stopScheduler(), stopEditorial(), stopOutbox(), live.close()]);
       await mongoose.disconnect();
     } catch {
       console.error('Could not shut down cleanly');

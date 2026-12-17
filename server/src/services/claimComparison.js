@@ -28,10 +28,10 @@ function compareEvidence(a, b) {
 function breakdown(evidence) {
   const rated = evidence.filter(({ source }) => Number.isFinite(source?.credibilityScore));
   const count = evidence.length;
-  if (!rated.length) return { automatic: null, meanReliability: null, independentOrigins: count };
-  const meanReliability = rated.reduce((sum, row) => sum + row.source.credibilityScore * 100, 0) / rated.length;
   const support = 100 * Math.min(count, 3) / 3;
-  return { automatic: Math.round(0.5 * meanReliability + 0.5 * support), meanReliability, independentOrigins: count };
+  if (!rated.length) return { automatic: null, meanReliability: null, independentOrigins: count, corroboration: support };
+  const meanReliability = rated.reduce((sum, row) => sum + row.source.credibilityScore * 100, 0) / rated.length;
+  return { automatic: Math.round(0.5 * meanReliability + 0.5 * support), meanReliability, independentOrigins: count, corroboration: support };
 }
 
 function compareObservations(storyId, observations) {
@@ -90,12 +90,13 @@ function compareObservations(storyId, observations) {
       }
     }
 
-    result.push({ ...group, values: [...values.values()].map((value) => ({
-      ...value, score: breakdown(independent.filter((row) => row.valueId === value.id))
-    })).sort((a, b) => a.id.localeCompare(b.id)) });
+    result.push({ ...group, values: [...values.values()].map((value) => {
+      const support = independent.filter((row) => row.valueId === value.id);
+      return { ...value, score: breakdown(support), supportingObservationIds: support.map(({ id }) => id) };
+    }).sort((a, b) => a.id.localeCompare(b.id)) });
   }
 
   return { groups: result.sort((a, b) => a.id.localeCompare(b.id)), comparisons, corrections, pending };
 }
 
-module.exports = { compareObservations };
+module.exports = { compareObservations, contextFor, normalize };

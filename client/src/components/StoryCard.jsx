@@ -2,19 +2,23 @@ import { Link } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import { formatDateTime } from '../utils/presentation';
 
-export default function StoryCard({ story, topicLabel }) {
-  const { id, title, lastActivityAt, firstSeenAt, articleCount, claimCount } = story;
-
+export default function StoryCard({ story, topicLabel, featured = false }) {
+  const { id, title, lastActivityAt, firstSeenAt, articleCount, claimCount, followerCount, sourceCount } = story;
   return (
-    <article className="rounded-lg border bg-white p-5">
-      {topicLabel && <p className="mb-1 text-sm font-medium text-gray-600">{topicLabel}</p>}
-      <h2 className="mb-2 text-lg font-semibold leading-snug">
-        <Link to={'/stories/' + id} className="text-blue-700 hover:underline">{title}</Link>
-      </h2>
-      <p className="mb-3 text-sm text-gray-600">Updated {formatDateTime(lastActivityAt ?? firstSeenAt)}</p>
-      <div className="flex flex-wrap gap-4 text-sm text-gray-600">
-        <span>{articleCount} article{articleCount !== 1 ? 's' : ''}</span>
-        <span>{claimCount} claim{claimCount !== 1 ? 's' : ''}</span>
+    <article className={featured ? 'story-card story-card-featured' : 'story-card'}>
+      <div>
+        {topicLabel && <p className="editorial-label">{topicLabel}</p>}
+        <h2><Link to={'/stories/' + id}>{title}</Link></h2>
+      </div>
+      <div className="story-card-footer">
+        <div>
+          {followerCount !== undefined && <p className="ranking-metric">{followerCount} {followerCount === 1 ? 'follower' : 'followers'}</p>}
+          {sourceCount !== undefined && <p className="ranking-metric">{sourceCount} {sourceCount === 1 ? 'publisher' : 'publishers'}</p>}
+          <p>{articleCount} article{articleCount !== 1 ? 's' : ''} <span aria-hidden="true">&middot;</span>{' '}
+            {claimCount} claim{claimCount !== 1 ? 's' : ''}</p>
+          <p>Updated {formatDateTime(lastActivityAt ?? firstSeenAt)}</p>
+        </div>
+        <span aria-hidden="true" className="story-arrow">&rarr;</span>
       </div>
     </article>
   );
@@ -28,6 +32,9 @@ StoryCard.propTypes = {
     firstSeenAt: PropTypes.string,
     articleCount: PropTypes.number.isRequired,
     claimCount: PropTypes.number.isRequired,
+    followerCount: PropTypes.number,
+    sourceCount: PropTypes.number,
   }).isRequired,
   topicLabel: PropTypes.string,
+  featured: PropTypes.bool,
 };

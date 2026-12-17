@@ -4,6 +4,7 @@ import Notifications from './pages/Notifications';
 import { AuthProvider } from './context/AuthContext';
 import { RequireAuth, RequireRole } from './components/RequireAuth';
 import Home from './pages/Home';
+import HallOfFame from './pages/HallOfFame';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Profile from './pages/Profile';
@@ -32,7 +33,9 @@ const router = createBrowserRouter([
       { path: '/notifications', element: <Notifications /> },
       { path: '/profile', element: <Profile /> },
       { path: '/stories', element: <StoryFeed /> },
+      { path: '/hall-of-fame', element: <HallOfFame /> },
       { path: '/stories/:id', element: <StoryDetail /> },
+      { path: '/stories/:id/claims', element: <StoryDetail comparisonPage /> },
       {
         element: <RequireRole roles={['Fact-Checker']} title="Fact-Checker access required"
           message="An administrator can assign the Fact-Checker role." />,

@@ -24,7 +24,7 @@ it('keeps stable value and comparison IDs in either arrival order and scores ind
   expect(forward.comparisons).toHaveLength(1);
   expect(reverse.comparisons[0].id).toBe(forward.comparisons[0].id);
   expect(forward.groups[0].values.find(({ value }) => value === '24').score)
-    .toEqual({ automatic: 68, meanReliability: 70, independentOrigins: 2 });
+    .toEqual({ automatic: 68, meanReliability: 70, independentOrigins: 2, corroboration: expect.closeTo(66.67, 2) });
 });
 
 it('records a later source revision as a correction and excludes superseded support', () => {

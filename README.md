@@ -157,3 +157,10 @@ M1 was merged into main in PR #11. Public signup creates a Reader; an Admin can 
 | Frontend lint from `client/` | `npm.cmd run lint` | 9 existing errors and 1 existing warning |
 
 Browser checks with simulated API responses also passed for sign-in errors, protected story links, role restrictions, session expiry, and logout. See the [progress log](PROGRESS_LOG.md) for verification history and the [bug log](BUG_LOG.md) for open issues. See the [implementation plan](project-design/06-Implementation-Plan.md) for milestone status.
+
+
+### Hall of Fame editorial review
+
+An Admin reviews the impact assessment with its evidence before sending a qualifying story to Fact-Check. Fact-Check receives an in-app notification. A Fact-Checker reviews and publishes the story explainer before the story appears in Hall of Fame. The explainer covers what happened, causes and background, the timeline, and impacts, with source links.
+
+To enable automatic Gemini assistance, set EDITORIAL_AI_ENABLED=true in the server/.env file alongside the existing GEMINI_API_KEY and restart the API. The worker reviews new or updated stories with stored articles, up to 12 screening attempts per UTC day. It sends qualifying suggestions to Admin Updates and drafts up to six approved stories per UTC day. Drafting uses up to six stored article excerpts and sends a second Fact-Check notification when the draft is ready. The limits bound automatic attempts on a single API instance. Gemini plan and quota settings still apply. Admin approval and manual Fact-Check editing work with the worker disabled.
