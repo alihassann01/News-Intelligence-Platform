@@ -73,9 +73,9 @@ describe('Claims routes', () => {
   beforeEach(async () => { await clear(); await setup(); });
 
   describe('GET /api/stories/:id/claims', () => {
-    it('requires authentication to read story claims', async () => {
-      const res = await request(app).get('/api/stories/' + storyId + '/claims');
-      expect(res.status).toBe(401);
+    it('returns story claims to guests', async () => {
+      const res = await request(app).get('/api/stories/' + storyId + '/claims').expect(200);
+      expect(res.body.claims.length).toBeGreaterThan(0);
     });
 
     it('returns claims for a signed-in Reader', async () => {

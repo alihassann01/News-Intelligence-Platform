@@ -24,11 +24,11 @@ StoryDetail.propTypes = { comparisonPage: PropTypes.bool };
 function StoryView({ id, comparisonPage }) {
   const load = useCallback((signal) => getStory(id, signal), [id]);
   const { catchup, stories, feed } = useLiveUpdates();
-  const revision = catchup + ':' + (stories.get(id) ?? '');
+  const { user } = useAuth();
+  const revision = [catchup, stories.get(id), user?.id, user?.role].join(':');
   const { data, loading, error, reload } = useApiResource(load, revision);
   const story = data?.story?.id === id ? data.story : null;
   const timeline = story?.timeline ?? [];
-  const { user } = useAuth();
   const loadClaims = useCallback((signal) => getStoryClaims(id, signal), [id]);
   const claims = useApiResource(loadClaims, comparisonPage ? catchup + ':' + feed : revision);
   const { hash, key } = useLocation();
@@ -66,8 +66,8 @@ function StoryView({ id, comparisonPage }) {
                 {story.claimCount} claim{story.claimCount !== 1 ? 's' : ''}
               </p>
 
-              {!comparisonPage && user.role !== 'Admin' && <FollowButton kind="story" target={id} />}
-              {!comparisonPage && user.role === 'Admin' && <ImpactAssessment storyId={id} impact={story.impact} suggestion={story.impactSuggestion} onChange={reload} />}
+              {!comparisonPage && user && user.role !== 'Admin' && <FollowButton kind="story" target={id} />}
+              {!comparisonPage && user?.role === 'Admin' && <ImpactAssessment storyId={id} impact={story.impact} suggestion={story.impactSuggestion} onChange={reload} />}
             </header>
 
             <nav aria-label="Story sections" className="story-section-nav">
@@ -77,7 +77,7 @@ function StoryView({ id, comparisonPage }) {
               </Link>
             </nav>
 
-            {!comparisonPage && <div id="explainer"><StoryExplainer storyId={id} canReview={user.role === 'Fact-Checker'}
+            {!comparisonPage && user && <div id="explainer"><StoryExplainer storyId={id} canReview={user.role === 'Fact-Checker'}
               revision={revision} openEditor={hash === '#explainer'} /></div>}
             {!comparisonPage && <section id="timeline" className="story-section" aria-labelledby="timeline-heading">
               <h2 id="timeline-heading" className="editorial-section-title">Article timeline</h2>
@@ -126,7 +126,7 @@ function StoryView({ id, comparisonPage }) {
               {claims.loading && !claims.data && <p role="status" className="mt-4">Loading claims...</p>}
               {!claims.loading && claims.error && <ResourceError message={apiMessage(claims.error, 'Could not load claims.')} onRetry={claims.reload} />}
               {claims.data && <ClaimPanel storyId={id} evidence={claims.data}
-                role={user.role} onSaved={claims.reload} dedicated={comparisonPage} />}
+                role={user?.role ?? 'Guest'} onSaved={claims.reload} dedicated={comparisonPage} />}
             </section>
           </>
         )}

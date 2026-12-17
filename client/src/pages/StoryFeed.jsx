@@ -100,7 +100,7 @@ export default function StoryFeed() {
           </label>
         </div>
 
-        {topic && user.role !== 'Admin' && <FollowButton key={topic} kind="topic" target={topic} />}
+        {topic && user && user.role !== 'Admin' && <FollowButton key={topic} kind="topic" target={topic} />}
 
         {loading && !data && <p role="status">Loading stories...</p>}
         {!loading && error && <ResourceError message={apiMessage(error, 'Could not load stories.')} onRetry={reload} />}

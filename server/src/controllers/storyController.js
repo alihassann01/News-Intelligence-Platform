@@ -157,8 +157,8 @@ exports.getStory = async (req, res, next) => {
         lastActivityAt: story.lastActivityAt ?? story.updatedAt ?? story.firstSeenAt,
         topic: story.topic ?? DEFAULT_TOPIC,
         claimCount: story.claimCount,
-        ...(req.user.role === 'Admin' ? { impactSuggestion: story.impactSuggestion ?? null } : {}),
-        ...(req.user.role === 'Admin' || (story.editorialApprovedAt && story.publishedExplainer?.publishedAt >= story.editorialApprovedAt)
+        ...(req.user?.role === 'Admin' ? { impactSuggestion: story.impactSuggestion ?? null } : {}),
+        ...(req.user && (req.user.role === 'Admin' || (story.editorialApprovedAt && story.publishedExplainer?.publishedAt >= story.editorialApprovedAt))
           ? { impact: publicImpact(story.impactAssessment) } : {}),
         timeline,
         articles: story.articles.map((a) => ({
