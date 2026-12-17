@@ -27,15 +27,15 @@ const router = createBrowserRouter([
     path: '/signup',
     element: <Signup />,
   },
+  { path: '/stories', element: <StoryFeed /> },
+  { path: '/stories/:id', element: <StoryDetail /> },
+  { path: '/stories/:id/claims', element: <StoryDetail comparisonPage /> },
   {
     element: <RequireAuth />,
     children: [
       { path: '/notifications', element: <Notifications /> },
       { path: '/profile', element: <Profile /> },
-      { path: '/stories', element: <StoryFeed /> },
       { path: '/hall-of-fame', element: <HallOfFame /> },
-      { path: '/stories/:id', element: <StoryDetail /> },
-      { path: '/stories/:id/claims', element: <StoryDetail comparisonPage /> },
       {
         element: <RequireRole roles={['Fact-Checker']} title="Fact-Checker access required"
           message="An administrator can assign the Fact-Checker role." />,

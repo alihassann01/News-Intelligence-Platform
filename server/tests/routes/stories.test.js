@@ -51,10 +51,21 @@ describe('Story routes', () => {
   beforeEach(async () => { await clear(); await seedData(); });
 
   describe('GET /api/stories', () => {
-    it('requires authentication for the story list and story detail', async () => {
-      const list = await request(app).get('/api/stories');
-      const detail = await request(app).get('/api/stories/000000000000000000000000');
-      expect([list.status, detail.status]).toEqual([401, 401]);
+    it('lets guests browse stories and their claims while keeping editorial access authenticated', async () => {
+      const story = await Story.findOne();
+      const path = '/api/stories/' + story.id;
+      const list = await request(app).get('/api/stories').expect(200);
+      expect(list.body.stories.map(({ id }) => id)).toContain(story.id);
+      const detail = await request(app).get(path).expect(200);
+      expect(detail.body.story.articles).toHaveLength(1);
+      expect(detail.body.story.impact).toBeUndefined();
+      expect(detail.body.story.impactSuggestion).toBeUndefined();
+      await request(app).get(path + '/claims').expect(200);
+      await request(app).get(path).set('Authorization', 'Bearer invalid-token').expect(200);
+      await request(app).get('/api/stories?sort=impact').expect(401);
+      await request(app).get(path + '/explainer').expect(401);
+      await request(app).put(path + '/impact').expect(401);
+      await request(app).delete(path + '/impact').expect(401);
     });
 
     it('validates parameters for authenticated readers', async () => {

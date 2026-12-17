@@ -159,6 +159,10 @@ M1 was merged into main in PR #11. Public signup creates a Reader; an Admin can 
 Browser checks with simulated API responses also passed for sign-in errors, protected story links, role restrictions, session expiry, and logout. See the [progress log](PROGRESS_LOG.md) for verification history and the [bug log](BUG_LOG.md) for open issues. See the [implementation plan](project-design/06-Implementation-Plan.md) for milestone status.
 
 
+### Browse stories as a guest
+
+The Stories feed, story timelines, and claim comparisons are open to visitors. Sign in to follow stories, flag claims, open Hall of Fame, or use editorial tools.
+
 ### Hall of Fame editorial review
 
 An Admin reviews the impact assessment with its evidence before sending a qualifying story to Fact-Check. Fact-Check receives an in-app notification. A Fact-Checker reviews and publishes the story explainer before the story appears in Hall of Fame. The explainer covers what happened, causes and background, the timeline, and impacts, with source links.

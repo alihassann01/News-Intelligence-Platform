@@ -37,6 +37,11 @@ const authenticate = async (req, res, next) => {
   }
 };
 
+// Public reads can also use a signed-in session when a token is supplied.
+const authenticateIfPresent = (req, res, next) => req.headers.authorization === undefined
+  ? next()
+  : authenticate(req, res, (error) => next(error instanceof UnauthorizedError ? undefined : error));
+
 // Restricts access to the given roles
 const authorize = (...roles) => {
   return (req, res, next) => {
@@ -54,4 +59,4 @@ const authorize = (...roles) => {
   };
 };
 
-module.exports = { authenticate, authorize, loadSession };
+module.exports = { authenticate, authenticateIfPresent, authorize, loadSession };

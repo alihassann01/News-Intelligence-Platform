@@ -164,6 +164,8 @@ Public signup creates a Reader. An existing Admin uses this endpoint to assign F
 
 **GET /stories**
 
+Guests can browse the story list, story details and claim comparisons. The Hall of Fame listing (sort=impact) and explainer endpoints require authentication.
+
 Retrieve a paginated list of stories, newest activity first. Activity comes from article ingestion and revision recording. Legacy stories use their stored update time or first-seen time. A valid Bearer token is required.
 
 Query Parameters:
