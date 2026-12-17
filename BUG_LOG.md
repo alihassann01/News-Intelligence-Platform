@@ -208,7 +208,7 @@ Removed `ForbiddenError` from the import.
 
 ## M1 findings (16 December 2026)
 
-The five fixes below passed local verification. Their fixing commit and PR links are pending review.
+The five fixes below passed local verification and were merged in [PR #11](https://github.com/alihassann01/News-Intelligence-Platform/pull/11).
 
 | ID and issue | How found and cause | Fix and verification |
 |--------------|----------------------|----------------------|
@@ -222,7 +222,7 @@ The five fixes below passed local verification. Their fixing commit and PR links
 
 ### Bug #16: Retrying ingestion could skip partially processed articles
 
-The service inserted an article before linking its story and claims. A retry skipped a URL that was already present even when processing had stopped partway through. Article, revision, story and claim changes now commit in one transaction. A failed claim write rolls back the article, and replay can repair legacy rows without revisions. Verified with an injected failure and retry on a temporary replica set. The fixing commit is pending.
+The service inserted an article before linking its story and claims. A retry skipped a URL that was already present even when processing had stopped partway through. Article, revision, story and claim changes now commit in one transaction. A failed claim write rolls back the article, and replay can repair legacy rows without revisions. Verified with an injected failure and retry on a temporary replica set. [Fixing commit](https://github.com/alihassann01/News-Intelligence-Platform/commit/06ae07e)
 
 ## M3 fixes
 
@@ -256,8 +256,19 @@ The M1 lint run reported nine errors and one warning. I4 added StoryCard prop va
 
 The queue read observations, related documents, and review history separately for every story with observations, then paginated the combined results. Adding more feeds increased database round trips even when the queue had few items. The queue now loads candidate observations and reviewed comparison IDs in batches. It still compares the eligible observations before pagination.
 
+## Deployment issues resolved
+
+### Bug #21: A second local backend could not bind port 5000
+
+Starting another API process while a previous instance remained active caused Nodemon to report a bind failure. The active listener was identified and the duplicate instance stopped. Restarting a single API process restored a 200 health response and let the editorial worker complete a live screening. The resolution was operational.
+
+### Bug #22: The hosted frontend could not submit login
+
+Browser DevTools reported a CORS preflight error. An OPTIONS request from the public frontend confirmed the backend response lacked the matching origin header. The Render backend's `CORS_ORIGINS` was set to the deployed frontend origin. A later signed-out browser successfully loaded Stories through that same cross-origin API. The resolution was a Render environment setting.
+
 ## Summary
 
-- **Total logged:** 20
-- **Fixed or verified locally:** 20
+- **Total logged:** 22
+- **Resolved or verified locally:** 22
 - **Open among logged bugs:** 0
+- **Hosting limitation:** Free Render instances can pause scheduled ingestion and editorial work while the API is idle.

@@ -146,3 +146,7 @@ The release test table records input, expected outcome, actual outcome, date and
 4. Run the backend tests and frontend build, and report lint against the recorded baseline. Verify regular signup, logout and an Admin-promoted Fact-Checker workflow. Record the test result and send the PR to Zakir for review and merge.
 
 Start M2’s adapter fixture work in a separate branch once the baseline is recorded. The first security PR is deliberately small so the team can validate and merge it before tackling article-version migration.
+
+## Implementation handoff
+
+M1 through M5 are recorded in the [progress log](../PROGRESS_LOG.md). The original M5 snapshot is [v1.0](https://github.com/alihassann01/News-Intelligence-Platform/tree/v1.0). The updated [v1.1.0 source](https://github.com/alihassann01/News-Intelligence-Platform/tree/v1.1.0) adds guest Stories browsing and the Hall of Fame editorial workflow. See the [release verification](../docs/RELEASE-VERIFICATION.md) for the acceptance checks and the [README](../README.md) for the live deployment.

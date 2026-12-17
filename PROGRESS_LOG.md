@@ -1,6 +1,6 @@
 ﻿# Progress Log
 
-Weekly entries record behavior and plans as they stood at the time. The M1 entry reflects the current local implementation.
+Weekly entries record behavior and plans as they stood at the time. The M1 entry describes that milestone before later releases.
 
 | Week | Date | Work Completed | Developer | Problems Encountered | Next Steps | Commits |
 |------|------|----------------|-----------|---------------------|-----------|---------|
@@ -20,12 +20,17 @@ The previous schedule for Weeks 5 and 6 is superseded by the [implementation pla
 | M2 | Source adapters, retry-safe ingestion, clustering, timelines, and source management committed. I5 adds scheduled ingestion, persistent run outcomes, and Admin security history with request IDs. All 130 backend tests passed. The frontend build and browser walkthrough verified scheduled success and failure, disabled-source skipping, and the Admin history against a temporary replica set. | Merged into main in PR #12 (2916f41). |
 | M3 | Sourced observations, stable comparable values, independent-source scoring, timeline corrections, UTC flag limits, and a paginated Fact-Checker queue. The story and dashboard show comparison decisions and value-specific, evidence-backed verdict history. All 144 backend tests passed across 13 suites. The production build and frontend lint passed. A Chrome walkthrough against a temporary replica set verified Riverside corrections, the score of 68, Reader flagging, comparison review, and verdict and evidence persistence. | Merged in PR #13 (6527c13). |
 | M4 | Story and topic follows, a durable deduplicated outbox, private notification history and unread controls, and authenticated Socket.IO updates with REST catch-up. Two Chrome profiles verified a live verdict, one notification for overlapping follows, missed-event recovery on reconnect, read controls, and socket expiry. All 148 backend tests passed across 14 suites. Frontend build and lint passed. | Merged in PR #14 (f895874). |
-| M5 | Added a dry-run audit and resumable, bounded replay of canonical URLs, article links, and version-linked evidence. Historical replay preserves IDs, source ratings, and legacy verdicts and suppresses notification creation. Migration, story, and notification regression tests passed on disposable replica sets. The new readiness probe passed connected, disconnected, and standalone checks. A clean install, production build, and actual server startup passed. The full backend run passed 154 tests across 15 suites, and frontend lint passed. Two-browser, 360 px keyboard, and performance checks passed. The test table, Git evidence, known limits, and handoff details are in the [release report](docs/RELEASE-VERIFICATION.md). | Awaiting merge from `feat/m5-release-verification` before tagging the accepted release. |
+| M5 | Added a dry-run audit and resumable, bounded replay of canonical URLs, article links, and version-linked evidence. Historical replay preserves IDs, source ratings, and legacy verdicts and suppresses notification creation. Migration, story, and notification regression tests passed on disposable replica sets. The new readiness probe passed connected, disconnected, and standalone checks. A clean install, production build, and actual server startup passed. The full backend run passed 154 tests across 15 suites, and frontend lint passed. Two-browser, 360 px keyboard, and performance checks passed. The test table, Git evidence, known limits, and handoff details are in the [release report](docs/RELEASE-VERIFICATION.md). | Merged in PR #15 and tagged [v1.0](https://github.com/alihassann01/News-Intelligence-Platform/tree/v1.0) at 37b0634. |
 
 The post-M5 review queue fix batches candidate observation reads and skips incomplete observations before grouping. See [Bug #20](BUG_LOG.md#bug-20-loading-the-review-queue-queried-each-story-separately).
 
 
-### Hall of Fame review workflow
+## v1.1.0 closeout
 
-- Connected Admin approval and Fact-Checker explainer publication to Hall of Fame visibility.
-- Added a Gemini shortlist worker, evidence-backed suggestions, private explainer drafts, and role-specific in-app review notifications.
+| Date | Work | Verification or issue | Git record |
+|------|------|-----------------------|------------|
+| Dec 17, 2026 | Editorial UI and Hall of Fame workflow with Admin approval, Gemini suggestions and drafting, and Fact-Checker publication. | Tested role-targeted notifications and publication rules. A live Gemini request returned all four explainer sections. | [PR #16](https://github.com/alihassann01/News-Intelligence-Platform/pull/16) |
+| Dec 17, 2026 | Guest Stories feed, timelines, and claim comparisons. Hall of Fame and editorial actions require sign-in. | 164 backend tests across 16 suites passed. Frontend lint and build passed. Browser checks confirmed guest access and role restrictions. | [PR #17](https://github.com/alihassann01/News-Intelligence-Platform/pull/17) |
+| Dec 17, 2026 | Deployed the React site and Express API on Render with MongoDB Atlas. Packaged the Assignment 4 handoff from the published tag. | API readiness returned 200. A signed-out browser loaded the public feed and was redirected to login from Hall of Fame. Port and CORS incidents are recorded in the [bug log](BUG_LOG.md). | [v1.1.0](https://github.com/alihassann01/News-Intelligence-Platform/tree/v1.1.0) at ba48838 |
+
+The submission archive includes tagged source, the report and design addenda, slides, prototype, setup and demo guides, and a live guest screenshot. The original v1.0 tag remains the assignment baseline.

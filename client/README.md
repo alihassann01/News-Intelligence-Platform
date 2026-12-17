@@ -50,11 +50,18 @@ On Windows PowerShell, use `npm.cmd` if the execution policy blocks `npm.ps1`. O
 | `/login` | Public | Signs in and returns to a previously requested protected page when applicable |
 | `/signup` | Public | Creates a Reader account |
 | `/profile` | Signed in | Shows account information and logout |
-| `/stories` | Signed in | Lists stories by recent activity with search, topic filters, and pagination |
-| `/stories/:id` | Signed in | Shows reports and linked source revisions in order |
-| `/fact-check` | Fact-Checker | Protected dashboard placeholder in this checkout |
+| `/stories` | Public | Lists stories with search, topic filters, sorting, and pagination |
+| `/stories/:id` | Public | Shows reports and linked source revisions in order |
+| `/stories/:id/claims` | Public | Compares sourced claims and shows published verdicts |
+| `/hall-of-fame` | Signed in | Lists approved stories with a published explainer |
+| `/notifications` | Signed in | Shows in-app updates and, where eligible, follows |
+| `/fact-check` | Fact-Checker | Shows the review queue and Hall of Fame review updates |
 | `/admin/sources` | Admin | Configures sources and shows persistent ingestion runs and security events |
 | `/articles/import` | Admin or Fact-Checker | Imports an article through an active Manual source |
+
+## Hosted frontend
+
+The [public Stories feed](https://news-intelligence-platform-1-ic4f.onrender.com/stories) is hosted on Render. Build with `VITE_API_BASE_URL=https://news-intelligence-platform-518w.onrender.com/api`, serve `dist` as a static site, and rewrite `/*` to `/index.html` for direct navigation. The backend must include the frontend origin in `CORS_ORIGINS`.
 
 ## Project Structure
 
@@ -106,7 +113,7 @@ Use **Sources** as an Admin to find an account by its exact email and change its
 
 ## Hall of Fame and story filters
 
-Hall of Fame displays stories whose impact assessment meets the severity, reach, and urgency threshold. An Admin opens the story and expands **Assess story impact** to enter the documented consequences, reach, urgency, explanation, and evidence URL. The app applies the same threshold to each assessment and ranks qualifying stories by severity, urgency, reach, then activity. Topic and time filters work independently. The full story feed keeps its popularity and coverage filters.
+Hall of Fame displays eligible stories after Admin approval and Fact-Checker publication of an explainer. An Admin opens the story and expands **Assess story impact** to enter the documented consequences, reach, urgency, explanation, and evidence URL. When Gemini screening is enabled, qualifying stories arrive as private suggestions in Administration. Approving an assessment notifies Fact-Check and queues automatic drafting. Published Hall of Fame stories are ranked by severity, urgency, reach, and activity. Topic and time filters work independently. The full story feed keeps its popularity and coverage filters.
 
 ## Story explainers
 
@@ -118,8 +125,6 @@ Open Claim comparison from a story to see a dedicated comparison page at /storie
 
 To reproduce a multi-source comparison, import distinct Manual article URLs with the same headline and matching publication times into two distinct origin groups. Use the same claim subject, metric and explicit reference date, with different values. A new version under the same source and article URL with a changed value creates a correction. Readers and Fact-Checkers can flag an individual claim with a reason. Only Fact-Checkers can publish reviews.
 
-## M1 verification
+## Release verification
 
-- The production build passed.
-- Browser checks with simulated API responses covered sign-in errors, return to a protected story link, Fact-Checker navigation and route access, session expiry, and logout.
-- The M1 lint run reported nine errors and one warning. During M2, StoryCard fixes reduced this to one existing error and one warning in `AuthContext.jsx`.
+Frontend lint and production build passed. Browser verification covered public feed, detail, and comparison pages, Hall of Fame sign-in, and the editorial review and publication flow on isolated data. A signed-out browser also loaded Stories on Render and was redirected to login from Hall of Fame.
