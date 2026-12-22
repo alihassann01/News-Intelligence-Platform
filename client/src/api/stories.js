@@ -12,5 +12,6 @@ export const researchExplainer = (id) => api.post('/stories/' + id + '/explainer
 export const publishExplainer = (id, version) => api.post('/stories/' + id + '/explainer/publish', { version });
 
 export const getStory = (id, signal) => api.get('/stories/' + id, { signal });
+export const previewStoryImpact = (id) => api.post('/stories/' + id + '/impact/preview');
 export const assessStoryImpact = (id, fields) => api.put('/stories/' + id + '/impact', fields);
 export const clearStoryImpact = (id) => api.delete('/stories/' + id + '/impact');
