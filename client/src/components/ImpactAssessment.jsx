@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { assessStoryImpact, clearStoryImpact } from '../api/stories';
+import { assessStoryImpact, clearStoryImpact, previewStoryImpact } from '../api/stories';
 import { apiMessage } from '../utils/presentation';
 
 const consequenceOptions = [
@@ -20,19 +20,47 @@ const urgencyOptions = [
 ];
 
 export default function ImpactAssessment({ storyId, impact, suggestion, onChange }) {
-  const fields = impact ?? suggestion;
+  const [draft, setDraft] = useState(null);
+  const [generating, setGenerating] = useState(false);
+  const [edited, setEdited] = useState(false);
+  const fields = draft ?? impact ?? suggestion;
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [error, setError] = useState(null);
 
+  const resetDraft = () => {
+    setDraft(null);
+    setEdited(false);
+    setFeedback(null);
+    setError(null);
+  };
+
+  const generate = async () => {
+    if (edited && !window.confirm('Replace your unsaved edits with a new Gemini draft?')) return;
+    setGenerating(true);
+    setFeedback(null);
+    setError(null);
+    try {
+      const { data } = await previewStoryImpact(storyId);
+      setDraft({ ...data.draft, revision: (draft?.revision ?? 0) + 1 });
+      setEdited(false);
+    } catch (error) {
+      setError(apiMessage(error, 'Could not generate an assessment. You can still fill it in manually.'));
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   const save = async (event) => {
     event.preventDefault();
+    if (generating || busy) return;
     setBusy(true);
     setFeedback(null);
     setError(null);
     try {
       const fields = Object.fromEntries(new FormData(event.currentTarget));
       const { data } = await assessStoryImpact(storyId, fields);
+      resetDraft();
       setFeedback(data.impact.qualifies ? 'Assessment approved. Fact-Check can now review and publish the story.' :
         'Assessment saved. This story is below the Hall of Fame threshold.');
       onChange();
@@ -49,6 +77,7 @@ export default function ImpactAssessment({ storyId, impact, suggestion, onChange
     setError(null);
     try {
       await clearStoryImpact(storyId);
+      resetDraft();
       setFeedback(impact ? 'Impact assessment removed.' : 'Suggestion dismissed.');
       onChange();
     } catch (error) {
@@ -65,10 +94,19 @@ export default function ImpactAssessment({ storyId, impact, suggestion, onChange
         Hall of Fame includes severe stories with at least regional reach or immediate urgency,
         and substantial stories with both widespread reach and immediate urgency.
       </p>
-      {suggestion && <p className="my-2 font-semibold">Gemini shortlist suggestion. Review the evidence before approving.</p>}
-      {suggestion && <a href={suggestion.evidenceUrl} target="_blank" rel="noreferrer"
+      <div className="my-3 flex flex-wrap gap-2">
+        <button type="button" className="editorial-outline" disabled={busy || generating} onClick={generate}>
+          {generating ? 'Analyzing reports…' : draft ? 'Regenerate with Gemini' : 'Generate with Gemini'}
+        </button>
+        {draft && <button type="button" className="editorial-outline" disabled={busy || generating}
+          onClick={resetDraft}>Discard draft</button>}
+      </div>
+      {draft && <p role="status">Unsaved Gemini draft. Check the evidence and edit before saving.</p>}
+      {!draft && suggestion && <p className="my-2 font-semibold">Gemini shortlist suggestion. Review the evidence before approving.</p>}
+      {(draft || suggestion) && <a href={fields.evidenceUrl} target="_blank" rel="noreferrer"
         className="editorial-link mb-3 inline-block">Open suggested evidence</a>}
-      <form className="grid gap-3" onSubmit={save} key={fields?.assessedAt ?? 'unassessed'}>
+      <form onSubmit={save} onChange={() => setEdited(true)} key={draft?.revision ?? fields?.assessedAt ?? 'unassessed'}>
+        <fieldset disabled={generating || busy} className="grid min-w-0 gap-3">
         {[
           ['consequence', 'Consequences', consequenceOptions],
           ['reach', 'Reach', reachOptions],
@@ -93,10 +131,11 @@ export default function ImpactAssessment({ storyId, impact, suggestion, onChange
         </label>
         <div className="flex flex-wrap gap-2">
           <button className="editorial-button" disabled={busy}>Save and approve if eligible</button>
-          {(impact || suggestion) && <button className="editorial-outline" type="button" onClick={remove} disabled={busy}>
+          {!draft && (impact || suggestion) && <button className="editorial-outline" type="button" onClick={remove} disabled={busy}>
             {impact ? 'Remove assessment' : 'Dismiss suggestion'}
           </button>}
         </div>
+        </fieldset>
       </form>
       {feedback && <p role="status" className="mt-2 text-sm">{feedback}</p>}
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}

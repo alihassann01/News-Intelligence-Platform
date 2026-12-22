@@ -236,6 +236,39 @@ describe('Story routes', () => {
       expect((await get({ period: 'week' })).body.stories.map(({ id }) => id)).toEqual([broad.id]);
     });
 
+    it('previews cited impact only for admins without saving or approving', async () => {
+      const story = await Story.findOne().lean();
+      const path = '/api/stories/' + story._id + '/impact/preview';
+      const preview = () => request(app).post(path).set('Authorization', 'Bearer ' + adminToken);
+      const fields = { consequence: 'severe', reach: 'regional', urgency: 'immediate', reason: 'Power outage.' };
+      const response = source => ({ ok: true, json: async () => ({
+        candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ ...fields, source }) }] } }]
+      }) });
+      const previous = process.env.GEMINI_API_KEY;
+      process.env.GEMINI_API_KEY = 'mock-key';
+      const provider = jest.spyOn(global, 'fetch').mockResolvedValue({ status: 429 })
+        .mockResolvedValueOnce(response(1)).mockResolvedValueOnce(response(99));
+      try {
+        await request(app).post(path).expect(401);
+        await request(app).post(path).set('Authorization', 'Bearer ' + readerToken).expect(403);
+        expect(provider).not.toHaveBeenCalled();
+        const { body } = await preview().expect(200);
+        expect(body.draft).toEqual({ ...fields, evidenceUrl: 'https://example.com/article/1' });
+        await preview().expect(502);
+        await preview().expect(429);
+        expect(await Story.findById(story._id).lean()).toEqual(story);
+        await Article.deleteMany({ story: story._id });
+        await preview().expect(400);
+        await preview().expect(400);
+        await preview().expect(429);
+        expect(provider).toHaveBeenCalledTimes(3);
+      } finally {
+        provider.mockRestore();
+        if (previous === undefined) delete process.env.GEMINI_API_KEY;
+        else process.env.GEMINI_API_KEY = previous;
+      }
+    });
+
     it('shortlists with Gemini, delivers role notifications, and waits for Fact-Check publication', async () => {
       const story = await Story.findOne();
       const reviewer = await User.create({ name: 'Reviewer', email: 'ai-hall@example.test', password: 'password123', role: 'Fact-Checker' });

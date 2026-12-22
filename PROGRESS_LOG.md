@@ -1,5 +1,9 @@
 ﻿# Progress Log
 
+## December 23, 2026 ? Manual impact review
+
+Admins can generate and revise cited Gemini assessments on demand. Previewing leaves the scheduled scan and Fact-Check queue unchanged until an admin saves an eligible assessment.
+
 Weekly entries record behavior and plans as they stood at the time. The M1 entry describes that milestone before later releases.
 
 | Week | Date | Work Completed | Developer | Problems Encountered | Next Steps | Commits |

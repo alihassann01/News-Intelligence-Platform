@@ -255,6 +255,8 @@ Response (200):
 
 ### Assess story impact
 
+Admin-only POST /stories/:id/impact/preview takes no body and returns an unsaved draft with consequence, reach, urgency, reason and evidenceUrl from up to six recent stored reports. It never approves or queues a story. Five requests per admin per hour per instance. Missing evidence returns 400, quota limits 429, invalid provider output 502 and unavailable credentials 503.
+
 Admins can send PUT /stories/:id/impact with consequence, reach, urgency, reason, and evidenceUrl. Accepted consequence values are limited, substantial, and severe. Reach is limited, regional, or widespread. Urgency is ongoing, developing, or immediate. The reason is limited to 500 characters and evidenceUrl must be a valid HTTP(S) URL.
 
 Severe consequences qualify with regional or widespread reach, or with immediate urgency. Substantial consequences require both widespread reach and immediate urgency. Saving an eligible assessment records Admin approval and notifies Fact-Check. GET /stories?sort=impact returns eligible stories with a Fact-Checker explainer published after approval. Sort priority is consequences, urgency, reach, then story activity. Readers receive the evidence and reason once the approved story has a published explainer. Admins can see a private impactSuggestion on GET /stories/:id when Gemini shortlists it. Admins can clear an assessment or dismiss a suggestion with DELETE /stories/:id/impact.
